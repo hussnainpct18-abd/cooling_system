@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:5000
+
+GET {{baseUrl}}/health
+
+###
+GET {{baseUrl}}/api/cooling-units
+
+###
+POST {{baseUrl}}/api/cooling-units
+Content-Type: application/json
+
+{
+  "name": "Chiller A",
+  "location": "Server Room 1",
+  "targetTemperatureCelsius": 18
+}
