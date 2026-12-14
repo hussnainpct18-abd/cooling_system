@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- XML comments on controllers become Swagger descriptions. 1591 = "missing comment" warning. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <!-- Lets "dotnet user-secrets set ..." store the real DB password outside the repo. -->
+    <UserSecretsId>storage-weather-alerts-api-7c1e2b9a</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StorageAlerts.Application\StorageAlerts.Application.csproj" />
+    <!-- Referenced ONLY so Program.cs can call AddInfrastructure(). Controllers never use it. -->
+    <ProjectReference Include="..\StorageAlerts.Infrastructure\StorageAlerts.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+  </ItemGroup>
+
+</Project>

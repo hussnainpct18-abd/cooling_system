@@ -1,0 +1,11 @@
+<!--
+  Settings shared by EVERY project in the solution, so each .csproj stays short.
+  MSBuild picks this file up automatically because it sits above all projects.
+-->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>

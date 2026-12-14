@@ -480,3 +480,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# ---- StorageWeatherAlerts project rules ----
+# Real secrets live in .env (Docker) or dotnet user-secrets, never in Git.
+.env
+!.env.example
+*.user
+bin/
+obj/
