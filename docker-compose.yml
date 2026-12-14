@@ -1,0 +1,37 @@
+# Local development database: MySQL 8.4 (LTS).
+# Values come from the .env file next to this file (copy .env.example -> .env first).
+# Docker creates the EMPTY database + user; the API creates the tables (DbUp) on startup.
+
+# Fixed project name, so container/volume names do not depend on the folder name.
+name: storage-weather-alerts
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: storage_alerts_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-storage_alerts}
+      MYSQL_USER: ${MYSQL_USER:-storage_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00   # server runs in UTC
+    ports:
+      # host:container. Set MYSQL_HOST_PORT in .env (e.g. 3307) if 3306 is already used locally.
+      - "${MYSQL_HOST_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 (TCP) instead of "localhost" (socket): during first-time setup MySQL runs a
+      # temporary server with networking OFF, so a TCP ping only succeeds once it is truly ready.
+      # $$ = a literal $, so the password is read inside the container, not by Compose.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:

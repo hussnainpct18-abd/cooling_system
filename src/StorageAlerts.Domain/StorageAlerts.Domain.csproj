@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Domain layer has NO project references and NO NuGet packages.
+       It only describes the business concepts (entities, enums). -->
+
+</Project>

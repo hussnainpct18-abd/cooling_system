@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\StorageAlerts.Application\StorageAlerts.Application.csproj" />
+    <ProjectReference Include="..\StorageAlerts.Domain\StorageAlerts.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Micro-ORM: we write the SQL, Dapper maps rows to objects. -->
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <!-- Modern, fully async MySQL driver (used instead of the older MySql.Data). -->
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <!-- Runs the numbered .sql scripts once each and records them in "schemaversions". -->
+    <PackageReference Include="dbup-mysql" Version="6.1.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="8.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every .sql file in Scripts/ is compiled INTO the dll, so DbUp can find it at runtime. -->
+    <EmbeddedResource Include="Scripts\*.sql" />
+  </ItemGroup>
+
+</Project>

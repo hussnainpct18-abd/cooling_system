@@ -1,0 +1,107 @@
+using Microsoft.AspNetCore.Mvc;
+using StorageAlerts.Application.Locations;
+
+namespace StorageAlerts.Api.Controllers;
+
+/// <summary>
+/// Locations (cities/sites) where cold storage rooms are. The controller is deliberately
+/// thin: it receives HTTP, calls <see cref="ILocationService"/>, and returns HTTP.
+/// It never touches the repository or SQL.
+/// </summary>
+[Route("api/locations")]
+public class LocationsController : ApiControllerBase
+{
+    private readonly ILocationService _locationService;
+
+    public LocationsController(ILocationService locationService)
+    {
+        _locationService = locationService;
+    }
+
+    /// <summary>Lists all active locations.</summary>
+    /// <response code="200">The list (may be empty).</response>
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<LocationResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LocationResponse>>> GetAll(CancellationToken cancellationToken)
+    {
+        var locations = await _locationService.GetAllAsync(cancellationToken);
+        return Ok(locations);
+    }
+
+    /// <summary>Gets one active location by id.</summary>
+    /// <param name="id">Location id.</param>
+    /// <param name="cancellationToken">Cancelled if the client disconnects.</param>
+    /// <response code="200">The location.</response>
+    /// <response code="404">No active location has this id.</response>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(LocationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LocationResponse>> GetById(int id, CancellationToken cancellationToken)
+    {
+        var result = await _locationService.GetByIdAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : ToProblem(result);
+    }
+
+    /// <summary>Creates a location.</summary>
+    /// <remarks>
+    /// Example body:
+    ///
+    ///     {
+    ///       "name": "Multan",
+    ///       "countryCode": "PK",
+    ///       "latitude": 30.1575,
+    ///       "longitude": 71.5249,
+    ///       "timeZone": "Asia/Karachi"
+    ///     }
+    /// </remarks>
+    /// <response code="201">Created. The Location header holds the new resource URL.</response>
+    /// <response code="400">Validation failed. "errors" lists each field and its messages.</response>
+    /// <response code="409">A location with the same name and country already exists.</response>
+    [HttpPost]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(LocationResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<LocationResponse>> Create(CreateLocationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _locationService.CreateAsync(request, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return ToProblem(result);
+        }
+
+        // 201 + "Location: /api/locations/{id}" header + the created object in the body.
+        return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
+    }
+
+    /// <summary>Updates all editable fields of an active location.</summary>
+    /// <response code="200">The updated location.</response>
+    /// <response code="400">Validation failed.</response>
+    /// <response code="404">No active location has this id.</response>
+    /// <response code="409">Another location already has this name and country.</response>
+    [HttpPut("{id:int}")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(LocationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<LocationResponse>> Update(int id, UpdateLocationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _locationService.UpdateAsync(id, request, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : ToProblem(result);
+    }
+
+    /// <summary>Deactivates a location (soft delete: the row stays for history/audit).</summary>
+    /// <response code="204">Deactivated.</response>
+    /// <response code="404">No active location has this id.</response>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        var result = await _locationService.DeleteAsync(id, cancellationToken);
+        return result.IsSuccess ? NoContent() : ToProblem(result);
+    }
+}
