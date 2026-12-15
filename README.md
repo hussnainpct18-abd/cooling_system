@@ -19,13 +19,14 @@ consume them, and users can acknowledge and resolve them.
 | Locations CRUD (create, list, get, update, soft delete) | ✅ Done |
 | Database migrations on startup (DbUp, plain SQL) | ✅ Done |
 | Swagger / OpenAPI documentation | ✅ Done |
-| Health check (`/health`, includes MySQL) | ✅ Done |
+| Health check (`/health`: MySQL + weather freshness, JSON) | ✅ Done |
 | Global error handling (ProblemDetails, RFC 7807) | ✅ Done |
 | Storage rooms | 🕒 Planned |
 | Room requirements (temperature / humidity ranges) | 🕒 Planned |
 | Products | 🕒 Planned |
 | Stock movements (stock derived from movements, never edited directly) | 🕒 Planned |
-| Weather ingestion from Open-Meteo (Worker service) | 🕒 Planned |
+| Weather ingestion from Open-Meteo (Worker service, Polly resilience, DB lock, run history) | ✅ Done |
+| Weather API: readings, latest + freshness, fetch-run history, manual trigger | ✅ Done |
 | Rule engine (weather vs. room requirements) | 🕒 Planned |
 | Alerts API (list, acknowledge, resolve) | 🕒 Planned |
 | JWT authentication with roles (Room Operator, Regional Manager, Administrator) | 🕒 Planned |
@@ -47,6 +48,10 @@ consume them, and users can acknowledge and resolve them.
 | **Swashbuckle (Swagger)** | Generates interactive API docs from the controllers and XML comments. |
 | **xUnit + NSubstitute** | Standard .NET test framework plus a simple mocking library to fake repositories. |
 | **Docker Compose** | Everyone on the team gets the same MySQL version with one command. |
+| **Open-Meteo** | Free weather API with no API key, current + hourly forecast, and UTC unix times on request. |
+| **Microsoft.Extensions.Http.Resilience (Polly v8)** | Microsoft's supported way to add retry, circuit breaker and timeouts to an `HttpClient`. |
+| **BackgroundService + PeriodicTimer** | Built into .NET, no extra scheduler library; ticks never overlap. |
+| **MySQL `GET_LOCK`** | A lock every process can see (API + Worker), so two weather runs never overlap; freed automatically if a process dies. |
 
 ---
 
@@ -76,12 +81,12 @@ The solution uses a **layered (clean) architecture**. Each layer has one job, an
 
 | Project | Responsibility | References |
 |---|---|---|
-| `StorageAlerts.Domain` | Business entities (`Location`) and enums. | nothing |
-| `StorageAlerts.Application` | Use cases (`LocationService`), DTOs, validators, repository **interfaces**. | Domain |
-| `StorageAlerts.Infrastructure` | Dapper repositories, `DbConnectionFactory`, DbUp migrator, SQL scripts. | Application, Domain |
+| `StorageAlerts.Domain` | Business entities (`Location`, `WeatherReading`, `WeatherFetchRun`, `WeatherFetchAttempt`) and enums. | nothing |
+| `StorageAlerts.Application` | Use cases (`LocationService`, `WeatherIngestionService`, `WeatherQueryService`), DTOs, validators, **interfaces** (`ILocationRepository`, `IWeatherProvider`, `IDistributedLock`, ...), `WeatherOptions`. | Domain |
+| `StorageAlerts.Infrastructure` | Dapper repositories, `DbConnectionFactory`, DbUp migrator, SQL scripts, Open-Meteo + Fake weather providers, Polly pipeline, MySQL lock, health checks. | Application, Domain |
 | `StorageAlerts.Api` | Controllers, error handling, Swagger, `Program.cs`. | Application, Infrastructure (*only* for DI registration) |
-| `StorageAlerts.Worker` | Future scheduled weather fetch job (placeholder for now). | Application, Infrastructure |
-| `StorageAlerts.Tests` | Unit tests for services, with faked repositories. | Application, Domain |
+| `StorageAlerts.Worker` | Scheduled weather fetch (`WeatherFetchWorker`). A second process next to the API. | Application, Infrastructure |
+| `StorageAlerts.Tests` | Unit tests: services with faked repositories, Open-Meteo parser, the real Polly pipeline with a fake network. | Application, Domain, Infrastructure |
 
 **Request flow (always):**
 `Controller → Service (interface) → Repository (interface) → Dapper → MySQL`.
@@ -105,9 +110,9 @@ StorageWeatherAlerts/
 │   ├── StorageAlerts.Application/     Services, DTOs, validators, interfaces
 │   ├── StorageAlerts.Domain/          Entities (Location) and enums
 │   ├── StorageAlerts.Infrastructure/  Dapper repositories, DbConnectionFactory, DbUp, Scripts/*.sql
-│   └── StorageAlerts.Worker/          Placeholder for the weather fetch job
+│   └── StorageAlerts.Worker/          Scheduled weather fetch (BackgroundService)
 ├── tests/
-│   └── StorageAlerts.Tests/           xUnit tests for LocationService
+│   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather) + TestData/
 ├── docs/
 │   ├── diagrams/                      Architecture / ER / sequence diagrams (added later)
 │   └── specification.md               Design specification
@@ -204,20 +209,83 @@ dotnet run --project src/StorageAlerts.Api
 ```
 
 On startup the API creates the tables and seeds four cities. You should see
-`Database migrated successfully (2 script(s) applied).` and `Now listening on: http://localhost:5080`.
+`Database migrated successfully (5 script(s) applied).` and `Now listening on: http://localhost:5080`.
 
 **7. Open Swagger:** <http://localhost:5080/swagger>
 
 Try `GET /api/locations`: it returns Karachi, Lahore, Islamabad and Quetta.
 Health check: <http://localhost:5080/health>
 
+**8. Start the weather Worker in a SECOND terminal** (keep the API running in the first):
+
+```bash
+dotnet run --project src/StorageAlerts.Worker
+```
+
+The Worker uses the same user-secret as the API (both projects share one `UserSecretsId`). If you used
+the environment-variable option, set `ConnectionStrings__Default` in this terminal too.
+Within a few seconds you should see `Weather run 1: Karachi OK in ... ms, 60 readings stored.`
+More in [Weather ingestion](#6-weather-ingestion).
+
 ---
 
-## 6. Database
+## 6. Weather ingestion
+
+### How it works (one run)
+1. The **Worker** wakes up (on startup if `RunOnStartup`, then every `IntervalMinutes`) and calls
+   `IWeatherIngestionService.RunAsync`.
+2. The service takes the MySQL lock `weather_ingestion` (`GET_LOCK`). If another run holds it, the run
+   is recorded as **Skipped** and nothing is fetched.
+3. A `weather_fetch_runs` row is created with status **Running**.
+4. All **active locations** are loaded and fetched in parallel (max `MaxParallelLocations` at once):
+   **one call per location**, not per room.
+5. Per location: the provider is called through the Polly pipeline (timeouts, retry, circuit breaker);
+   the observation + forecast hours are saved in **one transaction**; a `weather_fetch_attempts` row
+   records success/failure, HTTP status, duration and row count. One failing city never stops the others.
+6. The run is closed as **Succeeded**, **PartialFailure** or **Failed**.
+
+Readings are **append-only**: a newer forecast for the same hour is a new row, never an update, so a
+future alert can point at the exact numbers that caused it. See [docs/diagrams/weather-ingestion-flow.md](docs/diagrams/weather-ingestion-flow.md).
+
+### Running both processes
+
+| Terminal 1 (API, owns the database schema) | Terminal 2 (Worker, fetches weather) |
+|---|---|
+| `dotnet run --project src/StorageAlerts.Api` | `dotnet run --project src/StorageAlerts.Worker` |
+
+Start the API first the very first time, so the migrations create the weather tables. Stop either with `Ctrl+C`.
+
+### Trigger a fetch manually (Swagger)
+1. Open <http://localhost:5080/swagger>.
+2. `POST /api/weather/fetch-runs` → **Try it out** → **Execute**. The run executes immediately
+   (a few seconds); the response is **202** with the run summary (`status`, `readingsStored`, ...).
+   If a run is already in progress you get **409** (and a `Skipped` run is recorded).
+3. `GET /api/locations/1/weather/latest` shows the newest observation, the forecast, local times
+   (`validAtLocal`) and the freshness verdict (`isStale`).
+4. `GET /api/weather/fetch-runs/{id}` shows what happened for each location in that run.
+
+### Offline demo: the Fake provider
+Set `"Provider": "Fake"` in the `Weather` section of **both** `appsettings.json` files, or for one run:
+
+```bash
+# Linux / macOS
+Weather__Provider=Fake dotnet run --project src/StorageAlerts.Worker
+```
+```powershell
+# Windows PowerShell
+$env:Weather__Provider="Fake"; dotnet run --project src/StorageAlerts.Worker
+```
+
+The Fake provider generates believable values (daily temperature cycle + noise) with `source = 'fake'`.
+No Application code changes: only the registered `IWeatherProvider` differs.
+
+---
+
+## 7. Database
 
 ### How it is created
 1. **Docker** creates the empty `storage_alerts` database and the `storage_user` account (from `.env`).
-2. **DbUp** creates the tables when the API starts (`DatabaseMigrator`, called from `Program.cs`).
+2. **DbUp** creates the tables when the **API** starts (the Worker never migrates) (`DatabaseMigrator`, called from `Program.cs`).
    It first waits for MySQL (up to 10 tries, 3 seconds apart), then runs any scripts that have not run yet.
    If a script fails, the API logs a clear error and **stops** (exit code 1) instead of running on a broken schema.
 
@@ -229,9 +297,12 @@ as *embedded resources* and run in **name order**:
 |---|---|
 | `0001_create_locations.sql` | Creates the `locations` table |
 | `0002_seed_locations.sql` | Inserts Karachi, Lahore, Islamabad, Quetta (`INSERT IGNORE`, safe to re-run) |
+| `0003_create_weather_fetch_runs.sql` | One row per weather run (status, counters, error summary) |
+| `0004_create_weather_fetch_attempts.sql` | One row per location per run (success, HTTP status, duration) |
+| `0005_create_weather_readings.sql` | Append-only readings (observation + forecast), linked to their run |
 
 ### Adding a new migration
-1. Create the next number, e.g. `Scripts/0003_create_storage_rooms.sql`.
+1. Create the next number, e.g. `Scripts/0006_create_storage_rooms.sql`.
 2. Write plain MySQL. Use `ENGINE=InnoDB`, `utf8mb4`, and `UTC_TIMESTAMP(6)` for time defaults.
 3. Run the API — DbUp applies only the new script.
 
@@ -284,7 +355,7 @@ zone setting, because it always uses `UTC_TIMESTAMP()` in SQL and `DateTime.UtcN
 
 ---
 
-## 7. Time handling (UTC rule)
+## 8. Time handling (UTC rule)
 
 The cold rooms are in different places, and weather data arrives with timestamps. Mixing local
 times would make alerts wrong (e.g. comparing a forecast in one zone with a reading in another).
@@ -301,18 +372,24 @@ So the rule is simple:
 
 ---
 
-## 8. Running tests
+## 9. Running tests
 
 ```bash
 dotnet test
 ```
 
-The tests in `tests/StorageAlerts.Tests` check `LocationService` with a fake repository
-(NSubstitute), so they need no database.
+The tests in `tests/StorageAlerts.Tests` need no database and no internet:
+
+| Test class | What it proves |
+|---|---|
+| `LocationServiceTests` | Location validation, duplicates, not found (fake repository). |
+| `OpenMeteoParserTests` | Saved sample JSON (`TestData/open-meteo-sample.json`): unix times → correct UTC, null hours skipped, past forecast hours dropped, impossible values rejected, decimal point in URLs on any culture. |
+| `WeatherResilienceTests` | The **real** Polly pipeline with a fake network: 503, 503, 200 → succeeds after retries; 400 → exactly one call (no retry). |
+| `WeatherIngestionServiceTests` | One city fails, two succeed → `PartialFailure` and the good cities are still saved; lock not acquired → `Skipped`, provider never called. |
 
 ---
 
-## 9. API overview
+## 10. API overview
 
 | Method | URL | Success | Errors |
 |---|---|---|---|
@@ -321,7 +398,12 @@ The tests in `tests/StorageAlerts.Tests` check `LocationService` with a fake rep
 | POST | `/api/locations` | 201 — created, with `Location` header | 400 validation, 409 duplicate name+country |
 | PUT | `/api/locations/{id}` | 200 — updated location | 400, 404, 409 |
 | DELETE | `/api/locations/{id}` | 204 — soft deleted (`is_active = false`) | 404 |
-| GET | `/health` | 200 `Healthy` | 503 `Unhealthy` (MySQL unreachable) |
+| GET | `/api/weather/readings?locationId=&type=&fromUtc=&toUtc=&page=1&pageSize=50` | 200 — paged readings, newest first | 400 (pageSize > 200, fromUtc > toUtc, bad type) |
+| GET | `/api/locations/{id}/weather/latest` | 200 — latest observation, current forecast, freshness, local times | 404 |
+| GET | `/api/weather/fetch-runs?page=&pageSize=` | 200 — run history, newest first | 400 |
+| GET | `/api/weather/fetch-runs/{id}` | 200 — one run + per-location attempts | 404 |
+| POST | `/api/weather/fetch-runs` | 202 — manual run executed, body = summary | 409 (a run is already in progress) |
+| GET | `/health` | 200 `Healthy` or `Degraded` (JSON per check) | 503 `Unhealthy` (MySQL unreachable) |
 
 All errors use the **ProblemDetails** format (RFC 7807) and include a `traceId`. Validation errors
 list each field:
@@ -335,12 +417,19 @@ list each field:
 }
 ```
 
+`/health` returns each check, e.g. `{"status":"Degraded","checks":[{"name":"mysql","status":"Healthy",...},
+{"name":"weather-freshness","status":"Degraded","description":"No successful weather fetch in the last 360 minutes for: Quetta"}]}`.
+**Degraded** means the API works but some city's weather is stale (unknown); HTTP is still 200.
+
+Enum values are sent as names (`"status": "Succeeded"`, `"readingType": "Forecast"`). All times are UTC (`Z`);
+`validAtLocal` is the same instant in the location's time zone, for display.
+
 Full, live documentation (try requests in the browser): **<http://localhost:5080/swagger>**
 (Development environment only).
 
 ---
 
-## 10. Configuration reference
+## 11. Configuration reference
 
 `src/StorageAlerts.Api/appsettings.json`:
 
@@ -356,6 +445,33 @@ Full, live documentation (try requests in the browser): **<http://localhost:5080
 | `Logging:LogLevel:*` | Minimum log level per category (`Information`, `Warning`, ...). |
 | `AllowedHosts` | Host names the server answers to (`*` = any). |
 
+**`Weather` section** (in `src/StorageAlerts.Api/appsettings.json` **and** `src/StorageAlerts.Worker/appsettings.json`;
+each process reads its own file). Every value is checked at startup: a value outside its range stops
+the process with a clear message, e.g. `The field IntervalMinutes must be between 5 and 1440`.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `Enabled` | `true` | | Worker only: `false` = the Worker starts but fetches nothing. |
+| `Provider` | `OpenMeteo` | `OpenMeteo`, `Fake` | Where weather comes from. `Fake` works offline. |
+| `BaseUrl` | `https://api.open-meteo.com/` | URL | Open-Meteo address. |
+| `IntervalMinutes` | `60` | 5–1440 | Worker only: minutes between scheduled runs. |
+| `RunOnStartup` | `true` | | Worker only: run once immediately when it starts. |
+| `ForecastDays` | `3` | 1–7 | Days of hourly forecast to request. |
+| `MaxParallelLocations` | `4` | 1–16 | Locations fetched at the same time (be gentle with the provider). |
+| `TotalTimeoutSeconds` | `60` | 5–300 | Max time for one provider call **including** all retries. |
+| `AttemptTimeoutSeconds` | `10` | 1–120 | Max time for **one** HTTP attempt (must be ≤ `TotalTimeoutSeconds`). |
+| `RetryCount` | `3` | 0–10 | Extra attempts after a temporary failure (network, timeout, 5xx, 408, 429). |
+| `RetryBaseDelaySeconds` | `2` | 0–60 | First retry delay; doubles each retry, plus random jitter. |
+| `StaleAfterMinutes` | `360` | 10–10080 | Data older than this is **stale**: treated as unknown (`isStale`, `/health` Degraded). |
+
+Circuit-breaker values are fixed in code (`WeatherHttpClientRegistration`): opens when ≥ 50 % of at
+least 5 attempts in 60 s fail, then stays open for 120 s.
+
+Override any value without editing files with an environment variable, e.g. `Weather__IntervalMinutes=15`.
+
+`Logging:LogLevel:Polly` is `Error` because our own pipeline already logs every retry and circuit change
+in plain words; Polly's built-in logs would add a stack trace per failed attempt.
+
 `appsettings.Development.json` overrides values when `ASPNETCORE_ENVIRONMENT=Development`
 (set automatically by `dotnet run` through `Properties/launchSettings.json`).
 
@@ -363,7 +479,7 @@ Full, live documentation (try requests in the browser): **<http://localhost:5080
 
 ---
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Problem | Cause and fix |
 |---|---|
@@ -374,20 +490,25 @@ Full, live documentation (try requests in the browser): **<http://localhost:5080
 | `Public Key Retrieval is not allowed` | Add `AllowPublicKeyRetrieval=True` to the connection string (needed with `SslMode=None`). |
 | `Connection string 'ConnectionStrings:Default' is missing` | Set it via user-secrets or the environment variable (Getting started, step 5). |
 | API stops with `Database migration failed in script '...'` | Read the MySQL error in the log and fix the script. MySQL cannot roll back `CREATE`/`ALTER TABLE`, so a half-run script may have left objects behind: drop them manually, or reset with `docker compose down -v`. Never edit a script that has already run successfully. |
+| Worker logs `Could not reach Open-Meteo` / runs end `Failed` | No internet or Open-Meteo is down. Nothing crashes: each city's failure is recorded in `weather_fetch_attempts`, the Worker tries again at the next interval, and `/health` turns **Degraded** once data is older than `StaleAfterMinutes`. For a demo without internet use `Provider = Fake`. |
+| `Open-Meteo circuit OPENED for 120 s` / attempts fail with `Circuit breaker is open` | Many recent calls failed, so calls are paused for 120 s to stop hammering a broken provider. It closes by itself after a successful trial call. A manual run during those 120 s fails fast; wait two minutes. |
+| Runs with status **Skipped** / `POST /api/weather/fetch-runs` returns 409 | Another run (the Worker's or another manual one) held the lock at that moment. Expected; just try again when it has finished. |
+| Worker logs `Weather tables are missing ... Start the API once` | The Worker started before the API had migrated the database. Start the API once; the Worker retries at its next interval (or restart it). |
+| `Startup stopped, invalid configuration: ... Weather ...` | A `Weather` value is outside its allowed range (see the Weather table in *Configuration*). Fix it in `appsettings.json` or the environment variable. |
 | `DateTime.Kind must not be Local when DateTimeKind setting is Utc` | Some code used `DateTime.Now`. Use `DateTime.UtcNow`. |
 | `You must install or update .NET to run this application ... Microsoft.NETCore.App 10.0` or `NETSDK1045: The current .NET SDK does not support targeting .NET 10.0` | Install the .NET 10 SDK (see Prerequisites). |
 
 ---
 
-## 12. Project documents
+## 13. Project documents
 
 - [Specification](docs/specification.md)
-- [Diagrams](docs/diagrams/)
+- [Diagrams](docs/diagrams/) — [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
 - [Contributions](CONTRIBUTIONS.md)
 
 ---
 
-## 13. Team
+## 14. Team
 
 | Member | Roll No |
 |---|---|

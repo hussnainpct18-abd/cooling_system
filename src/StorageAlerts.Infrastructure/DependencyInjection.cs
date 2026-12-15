@@ -1,14 +1,18 @@
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using StorageAlerts.Application.Locations;
+using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure.Persistence;
 using StorageAlerts.Infrastructure.Repositories;
+using StorageAlerts.Infrastructure.Weather;
+using StorageAlerts.Infrastructure.Weather.OpenMeteo;
 
 namespace StorageAlerts.Infrastructure;
 
-/// <summary>Registers database access (Dapper + MySQL). Called from Program.cs.</summary>
+/// <summary>Registers database access (Dapper + MySQL) and the weather provider. Called from Program.cs.</summary>
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -34,9 +38,40 @@ public static class DependencyInjection
         // The Application layer asks for ILocationRepository; here we decide it is the Dapper one.
         services.AddScoped<ILocationRepository, LocationRepository>();
 
-        // GET /health runs this check.
-        services.AddHealthChecks().AddCheck<MySqlHealthCheck>("mysql");
+        AddWeather(services, configuration);
+
+        // GET /health runs these checks.
+        services.AddHealthChecks()
+            .AddCheck<MySqlHealthCheck>("mysql")
+            .AddCheck<WeatherFreshnessHealthCheck>("weather-freshness", failureStatus: HealthStatus.Degraded);
 
         return services;
+    }
+
+    private static void AddWeather(IServiceCollection services, IConfiguration configuration)
+    {
+        // "Weather" section -> WeatherOptions. [Range]/[Required] are checked when the app starts,
+        // so a bad value (e.g. IntervalMinutes = 0) stops startup with a clear message.
+        services.AddOptions<WeatherOptions>()
+            .Bind(configuration.GetSection(WeatherOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddScoped<IWeatherReadingRepository, WeatherReadingRepository>();
+        services.AddScoped<IWeatherFetchRunRepository, WeatherFetchRunRepository>();
+        services.AddSingleton<IDistributedLock, MySqlDistributedLock>();
+
+        // Typed HttpClient for Open-Meteo, wrapped in the Polly resilience pipeline.
+        services.AddOpenMeteoHttpClient();
+
+        // Which provider does the Application layer get? Decided by ONE config value.
+        if (configuration[$"{WeatherOptions.SectionName}:Provider"] == "Fake")
+        {
+            services.AddSingleton<IWeatherProvider, FakeWeatherProvider>();
+        }
+        else
+        {
+            services.AddTransient<IWeatherProvider>(sp => sp.GetRequiredService<OpenMeteoWeatherProvider>());
+        }
     }
 }

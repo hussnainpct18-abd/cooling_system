@@ -1,6 +1,8 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using StorageAlerts.Application.Common;
 using StorageAlerts.Application.Locations;
+using StorageAlerts.Application.Weather;
 
 namespace StorageAlerts.Application;
 
@@ -15,6 +17,12 @@ public static class DependencyInjection
         // Validators are stateless, so one shared instance is enough.
         services.AddSingleton<IValidator<CreateLocationRequest>, CreateLocationRequestValidator>();
         services.AddSingleton<IValidator<UpdateLocationRequest>, UpdateLocationRequestValidator>();
+
+        // Weather: ingestion (used by Worker + manual API trigger) and read-only queries.
+        services.AddScoped<IWeatherIngestionService, WeatherIngestionService>();
+        services.AddScoped<IWeatherQueryService, WeatherQueryService>();
+        services.AddSingleton<IValidator<WeatherReadingQuery>, WeatherReadingQueryValidator>();
+        services.AddSingleton<IValidator<PagedQuery>, PagedQueryValidator<PagedQuery>>();
 
         return services;
     }
