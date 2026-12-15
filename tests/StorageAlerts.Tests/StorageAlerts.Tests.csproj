@@ -16,6 +16,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\StorageAlerts.Application\StorageAlerts.Application.csproj" />
     <ProjectReference Include="..\..\src\StorageAlerts.Domain\StorageAlerts.Domain.csproj" />
+    <!-- Needed to test the Open-Meteo parser and the real Polly pipeline (both live in Infrastructure). -->
+    <ProjectReference Include="..\..\src\StorageAlerts.Infrastructure\StorageAlerts.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Sample provider responses, copied next to the test dll. -->
+    <None Include="TestData\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

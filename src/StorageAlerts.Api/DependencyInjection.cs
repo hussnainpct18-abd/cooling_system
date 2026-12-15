@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Microsoft.OpenApi.Models;
 using StorageAlerts.Api.ErrorHandling;
 
@@ -10,7 +11,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
-        services.AddControllers();
+        // Enums are sent as names ("Succeeded", "Forecast"), not numbers: readable and stable for clients.
+        services.AddControllers()
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
         // Every error response uses the ProblemDetails format (RFC 7807) and carries a traceId.
         services.AddProblemDetails(options =>

@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using StorageAlerts.Api;
+using StorageAlerts.Api.Health;
 using StorageAlerts.Application;
+using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure;
 using StorageAlerts.Infrastructure.Persistence;
 
@@ -12,9 +16,13 @@ builder.Services.AddApi();                                 // controllers, Probl
 
 var app = builder.Build();
 
-// ---- 2. Create/upgrade the database schema BEFORE accepting requests ----
+// ---- 2. Check configuration, then create/upgrade the database schema BEFORE accepting requests ----
 try
 {
+    // Reading .Value runs the [Range]/[Required] checks: a bad value (e.g. Weather:IntervalMinutes = 0)
+    // stops startup here with a clear message.
+    _ = app.Services.GetRequiredService<IOptions<WeatherOptions>>().Value;
+
     app.Services.GetRequiredService<DatabaseMigrator>().Migrate();
 }
 catch (Exception ex)
@@ -36,7 +44,8 @@ if (app.Environment.IsDevelopment())
 // TODO (Auth milestone): app.UseAuthentication(); app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health"); // "Healthy" (200) or "Unhealthy" (503), checks MySQL
+// JSON with each check: "mysql" and "weather-freshness". Healthy/Degraded = 200, Unhealthy = 503.
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
 
 app.Run();
 return 0;
