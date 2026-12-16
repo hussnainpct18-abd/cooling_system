@@ -2,13 +2,20 @@
 
 **DI-322 Web Technologies — Project 2**
 
-A company runs cold storage rooms in several cities. Each room must keep its stock within a
-temperature and humidity range. This system tracks **locations**, **storage rooms**, **room
-requirements**, **products** and **stock movements**. A scheduled job pulls weather observations
-and forecasts for each location from the public [Open-Meteo](https://open-meteo.com/) API (no API
-key needed). A rule engine compares the weather with each room's requirements and raises
-**Warning** or **Critical** alerts. Alerts are exposed through a REST API so other systems can
-consume them, and users can acknowledge and resolve them.
+A company runs cold storage rooms in several cities, and outside heat and humidity put the stock
+at risk. This system keeps the list of **locations** (cities) and, on a schedule, pulls the current
+weather and the hourly forecast for every city from the free [Open-Meteo](https://open-meteo.com/) API
+(no API key). Every reading is stored safely (never overwritten), every fetch run is recorded, and a
+REST API shows the data, its freshness and the run history. The rule engine that will turn weather
+into **Warning/Critical alerts** for each room is designed but **not built yet** (see the feature table).
+
+**What it does**
+- Manages locations (cities with coordinates and time zone) through a REST API.
+- Fetches weather for every active city on a schedule (a separate Worker process), survives provider
+  outages (retry, circuit breaker, timeouts) and never runs two fetches at the same time.
+- Stores observations and forecasts append-only, with a record of every run and every city attempt.
+- Shows the latest weather per city with a "stale / fresh" verdict, and reports stale data on `/health`.
+- Returns every error in one format (ProblemDetails) with a correlation id you can find in the logs.
 
 ---
 
@@ -18,18 +25,20 @@ consume them, and users can acknowledge and resolve them.
 |---|---|
 | Locations CRUD (create, list, get, update, soft delete) | ✅ Done |
 | Database migrations on startup (DbUp, plain SQL) | ✅ Done |
-| Swagger / OpenAPI documentation | ✅ Done |
-| Health check (`/health`: MySQL + weather freshness, JSON) | ✅ Done |
-| Global error handling (ProblemDetails, RFC 7807) | ✅ Done |
-| Storage rooms | 🕒 Planned |
-| Room requirements (temperature / humidity ranges) | 🕒 Planned |
-| Products | 🕒 Planned |
-| Stock movements (stock derived from movements, never edited directly) | 🕒 Planned |
 | Weather ingestion from Open-Meteo (Worker service, Polly resilience, DB lock, run history) | ✅ Done |
 | Weather API: readings, latest + freshness, fetch-run history, manual trigger | ✅ Done |
-| Rule engine (weather vs. room requirements) | 🕒 Planned |
-| Alerts API (list, acknowledge, resolve) | 🕒 Planned |
-| JWT authentication with roles (Room Operator, Regional Manager, Administrator) | 🕒 Planned |
+| Health check (`/health`: MySQL + weather freshness, JSON) | ✅ Done |
+| Error handling: ProblemDetails for every error, correlation id, request logging, 400/404/409/422/503/500 mapping | ✅ Done |
+| Swagger / OpenAPI documentation | ✅ Done |
+| Diagrams (component, ERD from the real database, application architecture, weather flow) | ✅ Done |
+| Storage rooms (incl. cooling capacity) | ❌ Not built |
+| Room requirements with history (temperature / humidity ranges) | ❌ Not built |
+| Products | ❌ Not built |
+| Stock movements (stock derived from movements) | ❌ Not built |
+| JWT authentication with roles (Room Operator, Regional Manager, Administrator) | ❌ Not built |
+| Rule engine (weather vs. room requirements) and alerts API (list, acknowledge, resolve, simulate) | ❌ Not built |
+| Demo data seeder (users, rooms, products, stock) | ❌ Not built — needs the tables above |
+| Retention job for old forecast rows | 🔮 Future |
 
 ---
 
@@ -106,15 +115,15 @@ Controllers never touch repositories or SQL.
 ```
 StorageWeatherAlerts/
 ├── src/
-│   ├── StorageAlerts.Api/             Controllers, Program.cs, error handling, Swagger setup
+│   ├── StorageAlerts.Api/             Controllers, Program.cs, ErrorHandling/, Middleware/, Health/, Swagger setup
 │   ├── StorageAlerts.Application/     Services, DTOs, validators, interfaces
-│   ├── StorageAlerts.Domain/          Entities (Location) and enums
+│   ├── StorageAlerts.Domain/          Entities (Location, WeatherReading, ...) and enums
 │   ├── StorageAlerts.Infrastructure/  Dapper repositories, DbConnectionFactory, DbUp, Scripts/*.sql
 │   └── StorageAlerts.Worker/          Scheduled weather fetch (BackgroundService)
 ├── tests/
-│   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather) + TestData/
+│   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather, ErrorHandling) + TestData/
 ├── docs/
-│   ├── diagrams/                      Architecture / ER / sequence diagrams (added later)
+│   ├── diagrams/                      .drawio + Mermaid .md diagrams, png/ exports
 │   └── specification.md               Design specification
 ├── docker-compose.yml                 MySQL 8.4 for local development
 ├── .env.example                       Template for the git-ignored .env file
@@ -124,7 +133,26 @@ StorageWeatherAlerts/
 └── StorageWeatherAlerts.sln
 ```
 
-Diagrams: see [`docs/diagrams/`](docs/diagrams/) (to be added).
+### Diagrams
+
+| Diagram | Picture | Editable (draw.io) | Text (Mermaid) |
+|---|---|---|---|
+| Component diagram | [PNG](docs/diagrams/png/component-diagram.png) | [component-diagram.drawio](docs/diagrams/component-diagram.drawio) | [component-diagram.md](docs/diagrams/component-diagram.md) |
+| ERD (generated from the real database) | [PNG](docs/diagrams/png/erd.png) | [erd.drawio](docs/diagrams/erd.drawio) | [erd.md](docs/diagrams/erd.md) |
+| Application architecture (layers + classes) | [PNG](docs/diagrams/png/application-architecture.png) | [application-architecture.drawio](docs/diagrams/application-architecture.drawio) | [application-architecture.md](docs/diagrams/application-architecture.md) |
+| Weather ingestion flow (sequence) | [PNG](docs/diagrams/png/weather-ingestion-flow.png) | — | [weather-ingestion-flow.md](docs/diagrams/weather-ingestion-flow.md) |
+
+![Component diagram](docs/diagrams/png/component-diagram.png)
+
+![Application architecture](docs/diagrams/png/application-architecture.png)
+
+The PNGs in `docs/diagrams/png/` are rendered from the Mermaid versions. To export the draw.io versions
+instead (same file names, they replace the PNGs): open the `.drawio` file in [draw.io / diagrams.net](https://app.diagrams.net/)
+or draw.io Desktop and use **File → Export as → PNG**, or with draw.io Desktop's command line:
+
+```bash
+drawio -x -f png -o docs/diagrams/png docs/diagrams/*.drawio
+```
 
 ---
 
@@ -138,7 +166,8 @@ Diagrams: see [`docs/diagrams/`](docs/diagrams/) (to be added).
 
 Optional, to browse the database: [MySQL Workbench](https://www.mysql.com/products/workbench/) or [DBeaver](https://dbeaver.io/).
 
-> An older SDK (e.g. .NET 8) cannot build the app: all projects target `net10.0`.
+> An older SDK (e.g. .NET 8) cannot build the app: all projects target `net10.0` (the course brief
+> says .NET 8; see *Design changes* in the specification for why .NET 10 is used).
 
 ---
 
@@ -213,6 +242,9 @@ On startup the API creates the tables and seeds four cities. You should see
 
 **7. Open Swagger:** <http://localhost:5080/swagger>
 
+> There is no login yet (JWT authentication is not built), so there is no **Authorize** button and every
+> endpoint can be called directly.
+
 Try `GET /api/locations`: it returns Karachi, Lahore, Islamabad and Quetta.
 Health check: <http://localhost:5080/health>
 
@@ -224,7 +256,8 @@ dotnet run --project src/StorageAlerts.Worker
 
 The Worker uses the same user-secret as the API (both projects share one `UserSecretsId`). If you used
 the environment-variable option, set `ConnectionStrings__Default` in this terminal too.
-Within a few seconds you should see `Weather run 1: Karachi OK in ... ms, 60 readings stored.`
+Within a few seconds you should see lines like `Weather run 1: Karachi OK in 750 ms, 59 readings stored.`
+(the number of readings is 1 observation + the forecast hours left in the next `ForecastDays` days, so it changes during the day).
 More in [Weather ingestion](#6-weather-ingestion).
 
 ---
@@ -288,6 +321,8 @@ No Application code changes: only the registered `IWeatherProvider` differs.
 2. **DbUp** creates the tables when the **API** starts (the Worker never migrates) (`DatabaseMigrator`, called from `Program.cs`).
    It first waits for MySQL (up to 10 tries, 3 seconds apart), then runs any scripts that have not run yet.
    If a script fails, the API logs a clear error and **stops** (exit code 1) instead of running on a broken schema.
+3. **Demo data:** the four cities come from script `0002_seed_locations.sql`. A C# demo seeder (users,
+   rooms, products, stock) is **not built**, because those tables do not exist yet.
 
 ### Where the scripts live
 `src/StorageAlerts.Infrastructure/Scripts/*.sql`. They are compiled into the Infrastructure DLL
@@ -372,13 +407,57 @@ So the rule is simple:
 
 ---
 
-## 9. Running tests
+## 9. Error handling and logging
+
+**One error shape.** Every error, from every source, is a ProblemDetails (RFC 7807) JSON body with
+`status`, `title`, `detail`, a `traceId` and a `correlationId`:
+
+```json
+{ "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5", "title": "Not found", "status": 404,
+  "detail": "Location with id 999 was not found.",
+  "traceId": "00-4bf9...-01", "correlationId": "demo-123" }
+```
+
+| Situation | HTTP | Where it is decided |
+|---|---|---|
+| Validation failed (FluentValidation), bad JSON, wrong type (`?type=Bogus`) | 400 + `errors` per field (camelCase) | Service result / `ProblemDetailsSetup.InvalidModelState` / `GlobalExceptionHandler` |
+| Not found | 404 | Service result, or `NotFoundException` |
+| Duplicate / conflict, weather run already running | 409 | Service result, or `ConflictException` / `DuplicateEntityException` |
+| Business rule broken | 422 | `BusinessRuleException` (ready for stock/alert rules) |
+| MySQL unreachable or timed out | 503 + `Retry-After: 30` | `GlobalExceptionHandler` + `DatabaseErrors.IsUnavailable` |
+| Client closed the request | nothing sent, logged at Information | `GlobalExceptionHandler` |
+| Anything else | 500, generic message | `GlobalExceptionHandler` |
+| Unknown URL (and later 401/403) | 404/401/403 ProblemDetails | `UseStatusCodePages` |
+
+Normal outcomes (not found, duplicate, invalid input) are **not** exceptions: services return a
+`ServiceResult` and the controller maps it. The exception types are the safety net.
+The full exception text (`exception` field) is added **only in Development**; in Production the client
+never sees stack traces, SQL or file paths.
+
+**Correlation id.** Send `X-Correlation-Id: my-id` (letters, digits, `-_.:`, max 64) or let the API create one.
+It comes back in the `X-Correlation-Id` response header and in every error body, and every log line of
+that request carries it. **Request log:** one line per request with method, path, status, duration,
+correlation id and user (`anonymous` until auth exists). The query string, headers and body are never
+logged, so passwords and tokens cannot end up in logs.
+
+```
+info: StorageAlerts.Api.Middleware.RequestLoggingMiddleware[0]
+      HTTP GET /api/locations responded 200 in 65 ms (correlationId demo-123, user anonymous)
+```
+
+**Worker.** One failing city never stops a run; one failing run never stops the loop (it is logged with
+its run id and the Worker waits for the next tick); `Ctrl+C` finishes cleanly and closes an interrupted
+run as `Failed`.
+
+---
+
+## 10. Running tests
 
 ```bash
 dotnet test
 ```
 
-The tests in `tests/StorageAlerts.Tests` need no database and no internet:
+The tests in `tests/StorageAlerts.Tests` need no database and no internet (27 tests):
 
 | Test class | What it proves |
 |---|---|
@@ -386,10 +465,15 @@ The tests in `tests/StorageAlerts.Tests` need no database and no internet:
 | `OpenMeteoParserTests` | Saved sample JSON (`TestData/open-meteo-sample.json`): unix times → correct UTC, null hours skipped, past forecast hours dropped, impossible values rejected, decimal point in URLs on any culture. |
 | `WeatherResilienceTests` | The **real** Polly pipeline with a fake network: 503, 503, 200 → succeeds after retries; 400 → exactly one call (no retry). |
 | `WeatherIngestionServiceTests` | One city fails, two succeed → `PartialFailure` and the good cities are still saved; lock not acquired → `Skipped`, provider never called. |
+| `GlobalExceptionHandlerTests` | One test per mapping: validation 400, not found 404, duplicate 409, business rule 422, timeout 503 + `Retry-After`, client cancel (no body), unknown 500 (no internals in Production, stack trace only in Development, `correlationId` present). |
+| `CorrelationIdAndDatabaseErrorTests` | Correlation id reused / created / unsafe value replaced; a real "cannot connect" `MySqlException` counts as unavailable (503). |
 
 ---
 
-## 10. API overview
+## 11. API overview
+
+Role needed: **none for now** — JWT roles are not built, so every endpoint is open. The planned role is
+in brackets (e.g. the manual trigger is meant for *Administrator* only).
 
 | Method | URL | Success | Errors |
 |---|---|---|---|
@@ -402,10 +486,11 @@ The tests in `tests/StorageAlerts.Tests` need no database and no internet:
 | GET | `/api/locations/{id}/weather/latest` | 200 — latest observation, current forecast, freshness, local times | 404 |
 | GET | `/api/weather/fetch-runs?page=&pageSize=` | 200 — run history, newest first | 400 |
 | GET | `/api/weather/fetch-runs/{id}` | 200 — one run + per-location attempts | 404 |
-| POST | `/api/weather/fetch-runs` | 202 — manual run executed, body = summary | 409 (a run is already in progress) |
+| POST | `/api/weather/fetch-runs` *(planned: Administrator)* | 202 — manual run executed, body = summary | 409 (a run is already in progress) |
 | GET | `/health` | 200 `Healthy` or `Degraded` (JSON per check) | 503 `Unhealthy` (MySQL unreachable) |
 
-All errors use the **ProblemDetails** format (RFC 7807) and include a `traceId`. Validation errors
+All errors use the **ProblemDetails** format (RFC 7807) and include `traceId` and `correlationId`
+(see *Error handling*). Any endpoint can also answer **503** (database down) or **500**. Validation errors
 list each field:
 
 ```json
@@ -429,7 +514,7 @@ Full, live documentation (try requests in the browser): **<http://localhost:5080
 
 ---
 
-## 11. Configuration reference
+## 12. Configuration reference
 
 `src/StorageAlerts.Api/appsettings.json`:
 
@@ -477,15 +562,60 @@ in plain words; Polly's built-in logs would add a stack trace per failed attempt
 
 `.env` (Docker only): `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_HOST_PORT`.
 
+There are **no `Jwt`, `Alerts`, `Seed` or `Demo` sections**: authentication, alerts and the demo seeder
+are not built, so the app reads no such settings.
+
+Error handling has no settings: the `Retry-After` value for 503 is the constant
+`GlobalExceptionHandler.RetryAfterSeconds` (30 s), and stack traces are shown only when the environment is `Development`.
+
 ---
 
-## 12. Troubleshooting
+## 13. Demo accounts (development only)
+
+None yet. JWT authentication and users are not built, so there is nothing to log in with and every
+endpoint is open. (When auth is added, the demo passwords belong in this section only.)
+
+---
+
+## 14. Demo walkthrough (about 5 minutes, what works today)
+
+Start MySQL, the API (terminal 1) and the Worker (terminal 2) as in *Getting started*. Open <http://localhost:5080/swagger>.
+
+1. **Locations** — `GET /api/locations`: Karachi, Lahore, Islamabad, Quetta. `POST /api/locations` with
+   `"countryCode": "P"` → **400** with field errors; post Karachi again → **409**.
+2. **The scheduled run** — in the Worker terminal: `Weather run N (Scheduled) started`, one line per city
+   with duration and readings stored, then `finished: Succeeded`.
+3. **Latest weather** — `GET /api/locations/1/weather/latest`: observation, forecast, `validAtLocal`
+   (+05:00) next to UTC, and `freshness.isStale = false`.
+4. **Manual run + overlap** — click **Execute** on `POST /api/weather/fetch-runs` twice quickly (or two
+   browser tabs): one **202**, the other **409** (recorded as a `Skipped` run).
+5. **Audit trail** — `GET /api/weather/fetch-runs` then `GET /api/weather/fetch-runs/{id}`: each city's
+   attempt, duration and row count. `GET /api/weather/readings?locationId=1&type=Forecast`: older forecasts
+   for the same hour are still there (append-only).
+6. **Provider down** — stop the Worker, restart it with a broken URL:
+   `Weather__BaseUrl=http://127.0.0.1:9/ Weather__RetryBaseDelaySeconds=0 dotnet run --project src/StorageAlerts.Worker`
+   (PowerShell: `$env:Weather__BaseUrl="http://127.0.0.1:9/"; $env:Weather__RetryBaseDelaySeconds="0"; dotnet run --project src/StorageAlerts.Worker`).
+   Retries are logged, the circuit **opens**, every city is recorded as failed, nothing crashes.
+7. **Health** — <http://localhost:5080/health>: `mysql` Healthy, `weather-freshness` Healthy (or Degraded
+   with the city names once data is older than `StaleAfterMinutes`).
+8. **Errors and correlation id** — call `GET /api/locations/999` with header `X-Correlation-Id: demo-1`
+   (e.g. `curl -i -H "X-Correlation-Id: demo-1" http://localhost:5080/api/locations/999`): 404
+   ProblemDetails with `"correlationId": "demo-1"`, and the same id in the API's request log line.
+9. **Bad config** — `Weather__IntervalMinutes=0 dotnet run --project src/StorageAlerts.Worker` stops at
+   once with `The field IntervalMinutes must be between 5 and 1440`.
+
+Not possible yet (not built): log in, rooms and stock, heatwave simulation, alerts, acknowledge/resolve, 403 for wrong roles.
+
+---
+
+## 15. Troubleshooting
 
 | Problem | Cause and fix |
 |---|---|
 | `docker compose up` fails: **port 3306 is already allocated / address already in use** | A local MySQL is already running on 3306. Either stop it (`sudo systemctl stop mysql` on Linux, or stop the *MySQL80* service on Windows), **or** set `MYSQL_HOST_PORT=3307` in `.env`, run `docker compose up -d` again, and use `Port=3307` in your connection string. |
+| API does not start: **address already in use** on port 5080 | Another program (or an older API) uses 5080. Stop it, or start on another port: `dotnet run --project src/StorageAlerts.Api --urls http://localhost:5090`. |
 | `Cannot connect to the Docker daemon` / `docker: command not found` / `permission denied ... docker.sock` | Docker is not running: start Docker Desktop (or `sudo systemctl start docker`). On Linux, "permission denied" means your user is not in the `docker` group: `sudo usermod -aG docker $USER`, then log out and in. |
-| `Unable to connect to any of the specified MySQL hosts` | The container is still starting, or the port is wrong. Run `docker compose ps` and wait for `(healthy)`. The API already retries 10 times; if it still fails, check `Server`/`Port` in the connection string. |
+| `Unable to connect to any of the specified MySQL hosts` (or an API call returns **503** with `Retry-After`) | The container is still starting, or stopped, or the port is wrong. Run `docker compose ps` and wait for `(healthy)`. The API already retries 10 times; if it still fails, check `Server`/`Port` in the connection string. |
 | `Access denied for user 'storage_user'` | Wrong password in the connection string, **or** `.env` was changed *after* the database was first created (MySQL only reads these variables on the very first start). Fix the connection string, or reset with `docker compose down -v` and `docker compose up -d`. |
 | `Public Key Retrieval is not allowed` | Add `AllowPublicKeyRetrieval=True` to the connection string (needed with `SslMode=None`). |
 | `Connection string 'ConnectionStrings:Default' is missing` | Set it via user-secrets or the environment variable (Getting started, step 5). |
@@ -500,15 +630,17 @@ in plain words; Polly's built-in logs would add a stack trace per failed attempt
 
 ---
 
-## 13. Project documents
+## 16. Project documents
 
 - [Specification](docs/specification.md)
-- [Diagrams](docs/diagrams/) — [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
-- [Contributions](CONTRIBUTIONS.md)
+- [Diagrams](docs/diagrams/) — [component](docs/diagrams/component-diagram.md), [ERD](docs/diagrams/erd.md),
+  [application architecture](docs/diagrams/application-architecture.md), [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
+  (each also as `.drawio` and in `png/`)
+- [Contribution statement](CONTRIBUTIONS.md)
 
 ---
 
-## 14. Team
+## 17. Team
 
 | Member | Roll No |
 |---|---|

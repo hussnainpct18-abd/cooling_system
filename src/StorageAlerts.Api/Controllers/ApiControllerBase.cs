@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using StorageAlerts.Api.ErrorHandling;
 using StorageAlerts.Application.Common;
 
 namespace StorageAlerts.Api.Controllers;
@@ -23,7 +23,7 @@ public abstract class ApiControllerBase : ControllerBase
                 foreach (var (field, messages) in result.ValidationErrors)
                 {
                     // "CountryCode" -> "countryCode", to match the JSON property names.
-                    var jsonName = JsonNamingPolicy.CamelCase.ConvertName(field);
+                    var jsonName = ProblemDetailsSetup.ToJsonFieldName(field);
                     foreach (var message in messages)
                     {
                         modelState.AddModelError(jsonName, message);
