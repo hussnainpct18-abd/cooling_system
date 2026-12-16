@@ -6,7 +6,9 @@ public enum ResultStatus
     Success,
     NotFound,
     Conflict,
-    ValidationFailed
+    ValidationFailed,
+    /// <summary>Not logged in / wrong credentials (HTTP 401).</summary>
+    Unauthorized
 }
 
 /// <summary>
@@ -51,6 +53,7 @@ public class ServiceResult<T> : ServiceResult
     public static ServiceResult<T> Success(T value) => new(ResultStatus.Success, value, null, null);
     public static new ServiceResult<T> NotFound(string error) => new(ResultStatus.NotFound, default, error, null);
     public static ServiceResult<T> Conflict(string error) => new(ResultStatus.Conflict, default, error, null);
+    public static ServiceResult<T> Unauthorized(string error) => new(ResultStatus.Unauthorized, default, error, null);
     public static ServiceResult<T> Invalid(IDictionary<string, string[]> errors) =>
         new(ResultStatus.ValidationFailed, default, null, errors);
 }

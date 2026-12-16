@@ -111,7 +111,7 @@ public sealed class WeatherReadingRepository : IWeatherReadingRepository
             query.FromUtc,
             query.ToUtc,
             query.PageSize,
-            query.Offset
+            Offset = query.GetOffset()
         };
 
         // Two statements, one round trip: the page of rows, then the total count.

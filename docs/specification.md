@@ -1,6 +1,6 @@
 # Storage Management with Weather Alerts — Specification
 
-DI-322 Web Technologies, Project 2. Plain-language design document. Status as of 16 Dec 2026.
+DI-322 Web Technologies, Project 2. Plain-language design document. Status as of 16 Dec 2026 (auth + frontend Part 1 added).
 
 ![Component diagram](diagrams/png/component-diagram.png)
 
@@ -9,8 +9,10 @@ A company runs cold storage rooms in several cities. Outside heat and humidity p
 rooms at risk. The system collects weather for every city on a schedule, stores it safely, and (in the
 planned rule engine) compares it with what each room needs, so staff are warned in time.
 
-Planned users (roles): **Room Operator** (looks after rooms, acknowledges alerts), **Regional Manager**
-(resolves alerts for a region), **Administrator** (manages master data and settings, triggers runs).
+Users (roles, built as JWT roles): **Room Operator** (looks after rooms, will acknowledge alerts), **Regional Manager**
+(will resolve alerts for a region), **Administrator** (manages master data and settings, triggers runs).
+Today the API enforces one difference: only Administrators may change locations or trigger a weather run;
+everyone signed in may read.
 Other company systems are also users: they read data through the REST API.
 
 ## 2. Scope
@@ -24,16 +26,20 @@ What is **built** and works today:
 - `/health` with a MySQL check and a weather-freshness check.
 - One error format for every error (ProblemDetails with `traceId` and `correlationId`), request logging.
 - Database migrations on startup (DbUp), unit tests, Swagger.
+- Users with JWT login and three roles; Administrator-only writes; 401/403 as ProblemDetails; demo users
+  in development.
+- Web frontend Part 1 (**ColdWatch**): login, app shell, Overview globe with the latest weather per city
+  (see section 13).
 
 Planned in the brief but **not built**: storage rooms, room requirements, products, stock movements,
-users with JWT roles, the rule engine, alerts and the alerts API, demo seed data.
+the rule engine, alerts and the alerts API, demo data for rooms/stock, the frontend's alert and room screens.
 
 ## 3. Out of scope
 We do **not**:
 - read sensors inside the rooms. "Weather" means the outside weather of the city.
 - control cooling machines. The system only warns.
 - send e-mail, SMS or push messages. Other systems must ask the API (pull).
-- build a web or mobile front end. Swagger is the only user interface.
+- build a mobile app. The web frontend is responsive and works on phones; there is no native app.
 - support more than one company (no multi-tenancy) or more than one database server.
 - use weather sources other than Open-Meteo (the code allows it, but only Open-Meteo and a Fake provider exist).
 
@@ -96,6 +102,17 @@ All `DATETIME(6)` columns hold UTC. See 8.4.
 | Named foreign keys on every link | Readable error messages and diagrams; the database itself refuses an attempt or reading for a city or run that does not exist. |
 | `weather_fetch_attempts` is the source of "freshness" | It records success per city and run, including runs that stored 0 new rows. |
 
+### 5.4 Users
+| Column / decision | Reason |
+|---|---|
+| `users.username` UNIQUE | Login name; the database guarantees no two accounts share it. |
+| `password_hash` (PBKDF2 via ASP.NET Core Identity `PasswordHasher`) | Never the password itself. A random salt per user means equal passwords give different hashes. |
+| `role` ENUM(`RoomOperator`,`RegionalManager`,`Administrator`) | One role per user is enough for the brief; the ENUM makes an invalid role impossible. |
+| `is_active` | Disable an account without deleting it (later alerts will reference users). Inactive users cannot log in. |
+| Same 401 text for unknown user, wrong password and inactive user | An attacker cannot find out which usernames exist. |
+
+The `users` table (script `0006_create_users.sql`) is not linked to other tables yet, so it is not in the ERD picture.
+
 Full picture of the tables, generated from the real database: [ERD](diagrams/erd.md).
 
 ![ERD](diagrams/png/erd.png)
@@ -113,6 +130,8 @@ Full picture of the tables, generated from the real database: [ERD](diagrams/erd
 | **DbUp** | Plain numbered `.sql` files run exactly once, in order, and are kept in Git. |
 | **ProblemDetails (RFC 7807) for every error** | One error shape for all clients, with `traceId` and `correlationId` so a reported error can be found in the logs. |
 | **`ServiceResult` instead of exceptions for normal outcomes** | "Not found" or "duplicate" are expected answers, not crashes; exceptions are kept for real failures and mapped once in `GlobalExceptionHandler`. |
+| **JWT bearer tokens, HMAC-SHA256** | Stateless: the API checks the signature and role on every request without a session table; one secret key (`Jwt:SigningKey`, user-secrets) because only our own API issues and reads the tokens. |
+| **React + Vite + TypeScript frontend** | See section 13 and [frontend/README.md](../frontend/README.md). |
 | **Provider interface (`IWeatherProvider`) + Fake provider** | The Application layer never sees Open-Meteo JSON, so the provider can be swapped with one config value; the Fake provider allows demos and tests with no internet. |
 
 ## 7. Alerting rules
@@ -234,7 +253,7 @@ commit messages: the team fills it in.
 | Project and domain | Prototype `CoolingSystem.*` solution (`.slnx`) with one `CoolingUnit` entity | `StorageAlerts.*` solution (`.sln`) with Locations + weather, layered projects | TO CONFIRM | `ffe012f` → `66aab32` |
 | Database | Prototype kept data in memory (`InMemoryCoolingUnitRepository`) | MySQL 8.4 (InnoDB) through Dapper, schema by DbUp | Dapper is required by the course; choice of MySQL: TO CONFIRM | `66aab32` |
 | Target framework | .NET 8 (course brief) | .NET 10 (LTS) — already in the very first commit | The development machines only had the .NET 10 SDK/runtime; .NET 10 is the current LTS. No code changes were needed. | `ffe012f` |
-| `Microsoft.Extensions.*` packages | 8.x | 10.0.15 | `Microsoft.Extensions.Http.Resilience` 10.x requires them; mixing versions caused package-downgrade errors. | `c8ce1de` |
+| `Microsoft.Extensions.*` packages | 8.x | 10.0.15, then 10.0.16 | `Microsoft.Extensions.Http.Resilience` 10.x requires them; mixing versions caused package-downgrade errors. Raised to 10.0.16 with auth because `Microsoft.Extensions.Identity.Core` 10.0.15 and its dependency `Microsoft.Bcl.Cryptography` 10.0.2 have published security advisories (NU1902/NU1903); `Microsoft.Bcl.Cryptography` is pinned to 10.0.16. | `c8ce1de`, this change |
 | Scheduler | BackgroundService + PeriodicTimer | Same (no Hangfire/Quartz) | No change. | `c8ce1de` |
 | Weather readings | Append-only | Append-only, `INSERT IGNORE` + unique key | No change. | `c8ce1de` |
 | Retry delay | 2 s base delay, fixed | Setting `Weather:RetryBaseDelaySeconds` (default 2) | Lets the resilience tests run with 0 s delay instead of waiting ~6 s. | `c8ce1de` |
@@ -247,8 +266,14 @@ commit messages: the team fills it in.
 | `http_status` column | Filled for every attempt | Only for failed attempts | The Fake provider has no HTTP; a success needs no status. | `c8ce1de` |
 | Polly logging | Default | Polly's log category set to `Error` | Our pipeline logs every retry and circuit change in plain words; Polly's built-in logs added a stack trace per failed attempt. | `c8ce1de` |
 | Error handling | Every unhandled exception → 500 | 400/404/409/422/503 (+`Retry-After`)/500 mapping, correlation id, request logging, one error shape incl. model-binding errors | Quality pass before submission: a database outage is not a bug (503, try again), and support needs one id to find a request in the logs. | this change (not yet committed) |
+| Authentication | JWT roles, after rooms/alerts | Built first, before rooms/alerts: `users` table, login, `[Authorize]` everywhere (fallback policy), Administrator-only location writes and manual run | The frontend needed a real login and roles; building it with fake users would have meant rewriting it later. | this change (not yet committed) |
+| Token lifetime | Not specified | 60 min access token, **no refresh token**; the frontend signs out at expiry | Simplest secure option for the project; a refresh token needs storage and revocation logic. | this change |
+| Demo users | Part of one "demo seeder" for users, rooms, products, stock | Users only, `Seed:DemoData` (true only in `appsettings.Development.json`), never in Production; password in `appsettings.Development.json` | The other tables do not exist yet. A committed dev-only password lets the team and examiner sign in; Production never seeds. | this change |
+| CORS | Not planned | Policy `Frontend`, origins from `Cors:AllowedOrigins` (default `http://localhost:5173`) | Needed when the frontend is not served through the Vite proxy (e.g. `npm run preview` on another port, or a deployed frontend). | this change |
+| Swagger nullability | Every response field optional in the OpenAPI file | Non-nullable C# properties are `required` in Swagger; `Offset` is no longer a query parameter (`PagedQuery.GetOffset()`) | The frontend generates its TypeScript types from Swagger; without this every field was `T | undefined`, and `Offset` was a fake parameter. | this change |
+| Frontend | None ("Swagger is the only user interface") | React frontend Part 1 in `frontend/` | Required by the brief's frontend part; see section 13. | this change |
 | Room cooling capacity | In the brief | Not built (no rooms table) | TO CONFIRM | — |
-| Rooms, requirements, products, stock, JWT roles, rule engine, alerts, demo seeder | In the brief and README feature table | Not built | TO CONFIRM | — |
+| Rooms, requirements, products, stock, rule engine, alerts, demo data for them | In the brief and README feature table | Not built | TO CONFIRM | — |
 | Alert delivery | Polling with `changedSinceUtc` (pull, not push) | Not built | TO CONFIRM | — |
 
 ## 11. Holes we found ourselves
@@ -260,23 +285,73 @@ Problems we found while reviewing our own work. Not fixed yet unless stated.
 2. **Runs can stay `Running` forever.** If a process is killed in the middle of a run, nobody closes its
    row. The lock is freed (MySQL drops it with the connection), but the history shows a run that never ends.
    Fix: on startup, mark old `Running` rows as `Failed`.
-3. **Anyone can trigger a manual run.** There is no authentication yet, so `POST /api/weather/fetch-runs`
-   could be called in a loop and use up the Open-Meteo quota. The lock prevents overlap, not repetition.
+3. **Anyone could trigger a manual run.** *Fixed:* `POST /api/weather/fetch-runs` now needs an Administrator
+   token. An Administrator could still call it in a loop (the lock prevents overlap, not repetition); a rate
+   limit would close that.
 4. **The manual trigger keeps the HTTP request open** for the whole run (seconds normally, up to about a
    minute per city batch when Open-Meteo is slow).
 5. **Each process has its own circuit breaker.** The API and the Worker do not share the "provider is down"
    knowledge, so both may try a broken provider.
 6. **Skipped runs are rows too.** Many overlapping triggers create many `Skipped` rows. Harmless, but noise.
 7. **Swagger is only on in Development.** Fine for the demo, but other teams cannot browse the docs on a server.
-8. **Database errors used to return 500.** Fixed in this change: they now return 503 with `Retry-After`.
+8. **Database errors used to return 500.** Fixed: they now return 503 with `Retry-After`.
+9. **No login rate limit.** `POST /api/auth/login` can be tried without limit, so a weak password could be
+   guessed. Fix: ASP.NET Core rate limiting on the login endpoint, plus lockout after N failures.
+10. **Tokens cannot be revoked.** Disabling a user (`is_active = false`) stops new logins, but a token already
+   issued stays valid until it expires (max. `Jwt:ExpiryMinutes`). Fix: short tokens + refresh tokens, or
+   re-check `is_active` per request.
+11. **The token is in sessionStorage.** Readable by any script on the page if an XSS bug ever appears. We use
+   no third-party scripts and never inject API text as HTML; an httpOnly cookie would be safer (needs CSRF
+   protection). See the frontend README.
+12. **One request per city.** The Overview calls `/weather/latest` once per location (4 now). Fine for tens of
+   cities; for hundreds a batch endpoint (`GET /api/weather/latest?locationIds=...`) would be needed.
 
 ## 12. What we would do with another month
 - Build the missing parts of the brief: rooms (with cooling capacity), requirements with history,
-  products, stock movements, JWT roles, the rule engine with storm protection, and the alerts API with
-  acknowledge/resolve and an audit trail.
-- Fix the holes in section 11 (drop the redundant index, close abandoned runs, protect the trigger).
+  products, stock movements, the rule engine with storm protection, the alerts API with
+  acknowledge/resolve and an audit trail, and the frontend screens for them (Part 2).
+- Fix the holes in section 11 (drop the redundant index, close abandoned runs, rate-limit login and the
+  trigger, refresh tokens).
 - A retention job for old forecast rows that no alert uses.
 - Integration tests that start the real API against a throw-away MySQL (WebApplicationFactory + a test container).
 - Dockerfiles for the API and the Worker, and a CI pipeline that builds and tests every pull request.
 
 ![Application architecture](diagrams/png/application-architecture.png)
+
+## 13. Frontend architecture
+
+The frontend (`frontend/`, details in [frontend/README.md](../frontend/README.md)) is a single-page React app.
+It is a separate client of the same REST API, with no special backend access.
+
+**Layers inside the frontend** (same idea as the backend: each layer has one job):
+
+| Layer | Folder | Job |
+|---|---|---|
+| Pages / features | `src/features/*` | What a screen shows and how it reacts. No `fetch` here. |
+| Query hooks | `src/api/queries/*` | One hook per endpoint (TanStack Query): caching, polling, retries, loading/error state. |
+| HTTP client | `src/api/client.ts`, `errors.ts` | Base URL, Bearer token, 20 s timeout, ProblemDetails → `ApiError`, central 401/403 handling. |
+| Types | `src/api/generated/schema.ts` | Generated from the API's Swagger (`npm run gen:api`), never written by hand (except `/health`, which is not in Swagger). |
+| Auth | `src/auth/*` | Session (memory + sessionStorage), expiry timer, route guards, role checks for display. |
+| Design system | `src/components/ui`, `src/styles/tokens.css` | Glass components and tokens; colours defined once as CSS variables. |
+
+**Request path:** `OverviewPage → useLocations / useLatestWeatherForLocations → apiFetch → Vite proxy (dev) → API`.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Vite dev proxy for `/api` and `/health` | Browser and API look like one origin in development, so no CORS is needed. CORS is configured anyway for other set-ups. |
+| Types generated from Swagger | A renamed or removed field in the API breaks `npm run build` instead of failing silently in the browser. |
+| Server state in TanStack Query, no global store | Almost all state is server data; Query already caches it, refreshes it (weather every 5 min, run strip and health every 60 s) and gives loading/error states. Local UI state (layer, day, selected city) is plain `useState`. |
+| Roles checked in the UI **and** the API | The UI hides what a role cannot do (better experience); the API enforces it (security). |
+| Token in sessionStorage, 401 → sign out | See hole 11 and the frontend README for the trade-off. |
+| Times: UTC from the API, converted only for display with `Intl` + the city's IANA zone | Same UTC rule as the backend (8.4). The day strip groups readings by the city's **local** day. |
+| Stale data shown as "unknown" | Same rule as the API: stale markers are grey, dashed and labelled STALE, never coloured as if fresh. |
+| 3D globe lazy-loaded, 2D map fallback | three.js is ~2 MB; it is only downloaded on screens that show the globe. Without WebGL, or if the user picks 2D, an equirectangular 2D map shows the same data. |
+| No placeholder data | Alerts and Rooms screens say "needs backend" instead of showing invented rows, so a demo never shows numbers the system did not produce. |
+
+**What Part 2 needs from the backend:** an `alerts` table and rule engine; `GET /api/alerts` with
+`changedSinceUtc` and a `serverTimeUtc` in the response (for polling without missing changes); `GET /api/alerts/summary`
+(counts per severity for the KPI chips and dock badge); `POST /api/alerts/{id}/acknowledge` and `/resolve`; rooms
+endpoints (`GET /api/rooms?locationId=`, requirements with history).
+

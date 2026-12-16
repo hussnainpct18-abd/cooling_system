@@ -1,0 +1,29 @@
+/* "Orbit" design tokens. Defined once here; tailwind.config.ts maps them to classes (bg-glass, text-accent ...). */
+:root {
+  --bg: #06080b;
+  --glass: rgba(22, 24, 29, 0.55);
+  --glass-strong: rgba(22, 24, 29, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-blur: blur(18px) saturate(140%);
+
+  --text: #f4f4f1;
+  /* 0.70 instead of 0.66: measured >= 4.5:1 on --glass-strong over the dark background (WCAG AA). */
+  --text-muted: rgba(244, 244, 241, 0.7);
+
+  --accent: #f7c948; /* primary actions, focus ring */
+  --on-accent: #111111;
+  --selected: #ffffff; /* selected pill */
+  --on-selected: #111111;
+
+  --critical: #ff5a4e;
+  --warning: #ffa62b; /* orange: never confused with the yellow accent */
+  --ok: #4ade80;
+  --stale: #9aa3af;
+
+  --radius-panel: 24px;
+  --radius-control: 14px;
+  --shadow-glass: 0 24px 60px -12px rgba(0, 0, 0, 0.55);
+
+  --motion-fast: 150ms;
+  --motion-slow: 250ms;
+}

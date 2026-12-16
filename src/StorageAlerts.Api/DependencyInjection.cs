@@ -29,10 +29,9 @@ public static class DependencyInjection
                 Title = "Storage & Weather Alerts API",
                 Version = "v1",
                 Description =
-                    "Manages cold storage locations, rooms, stock and weather-based alerts. " +
-                    "Weather is pulled per location from Open-Meteo; a rule engine compares it with " +
-                    "each room's temperature/humidity requirements and raises Warning/Critical alerts. " +
-                    "All times are UTC."
+                    "Manages cold storage locations and pulls weather per location from Open-Meteo " +
+                    "(observations + hourly forecast, with run history and freshness). " +
+                    "Log in with POST /api/auth/login, then click Authorize. All times are UTC."
             });
 
             // Show the /// XML comments from the Api AND Application projects in Swagger.
@@ -49,8 +48,26 @@ public static class DependencyInjection
                 }
             }
 
-            // TODO (Auth milestone): add JWT "Authorize" button here with
-            // options.AddSecurityDefinition("Bearer", ...) and options.AddSecurityRequirement(...).
+            // C# "string" (not "string?") becomes a REQUIRED, non-nullable field in swagger.json, so the
+            // TypeScript types generated for the frontend are exact (string, not string | null).
+            options.SupportNonNullableReferenceTypes();
+            options.NonNullableReferenceTypesAsRequired();
+
+            // The "Authorize" button: paste the accessToken from POST /api/auth/login.
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Paste the accessToken from POST /api/auth/login (without the word Bearer)."
+            });
+            options.AddSecurityRequirement(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecurityScheme
+                {
+                    Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+                }] = []
+            });
         });
 
         return services;

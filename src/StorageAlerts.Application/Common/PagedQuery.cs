@@ -13,8 +13,11 @@ public record PagedQuery
     /// <summary>Items per page, 1 to 200.</summary>
     public int PageSize { get; init; } = 50;
 
-    /// <summary>How many rows to skip in SQL (LIMIT @PageSize OFFSET @Offset).</summary>
-    public int Offset => (Page - 1) * PageSize;
+    /// <summary>
+    /// How many rows to skip in SQL (LIMIT @PageSize OFFSET @Offset). A method, not a property, so it does
+    /// not appear as a query parameter in Swagger (clients only send page + pageSize).
+    /// </summary>
+    public int GetOffset() => (Page - 1) * PageSize;
 }
 
 /// <summary>One page of results plus the total, so a client can build "page 2 of 7".</summary>

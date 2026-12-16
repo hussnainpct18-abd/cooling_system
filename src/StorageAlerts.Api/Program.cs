@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using StorageAlerts.Api;
+using StorageAlerts.Api.Auth;
 using StorageAlerts.Api.Health;
 using StorageAlerts.Api.Middleware;
 using StorageAlerts.Application;
 using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure;
+using StorageAlerts.Infrastructure.Auth;
 using StorageAlerts.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();                         // services, validators
 builder.Services.AddInfrastructure(builder.Configuration); // Dapper repositories, MySQL, DbUp, health check
 builder.Services.AddApi();                                 // controllers, ProblemDetails, Swagger
+builder.Services.AddApiAuth(builder.Configuration);        // JWT login/validation, roles, CORS
 
 var app = builder.Build();
 
@@ -23,8 +26,16 @@ try
     // Reading .Value runs the [Range]/[Required] checks: a bad value (e.g. Weather:IntervalMinutes = 0)
     // stops startup here with a clear message.
     _ = app.Services.GetRequiredService<IOptions<WeatherOptions>>().Value;
+    _ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value; // e.g. "Jwt:SigningKey is missing"
 
     app.Services.GetRequiredService<DatabaseMigrator>().Migrate();
+
+    // Demo users (only when Seed:DemoData = true, i.e. appsettings.Development.json). Never in Production.
+    if (!app.Environment.IsProduction())
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync(CancellationToken.None);
+    }
 }
 catch (Exception ex)
 {
@@ -44,11 +55,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.DocumentTitle = "Storage & Weather Alerts API");
 }
 
-// TODO (Auth milestone): app.UseAuthentication(); app.UseAuthorization();
+app.UseCors(AuthSetup.FrontendCorsPolicy); // before auth, so the browser's OPTIONS preflight is answered
+app.UseAuthentication(); // reads the Bearer token -> HttpContext.User
+app.UseAuthorization();  // checks [Authorize] / roles / the "logged in" fallback policy
 
 app.MapControllers();
 // JSON with each check: "mysql" and "weather-freshness". Healthy/Degraded = 200, Unhealthy = 503.
-app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
+// Anonymous on purpose: monitoring tools and the frontend's health dot call it without a token.
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync })
+    .AllowAnonymous();
 
 app.Run();
 return 0;

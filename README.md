@@ -6,8 +6,9 @@ A company runs cold storage rooms in several cities, and outside heat and humidi
 at risk. This system keeps the list of **locations** (cities) and, on a schedule, pulls the current
 weather and the hourly forecast for every city from the free [Open-Meteo](https://open-meteo.com/) API
 (no API key). Every reading is stored safely (never overwritten), every fetch run is recorded, and a
-REST API shows the data, its freshness and the run history. The rule engine that will turn weather
-into **Warning/Critical alerts** for each room is designed but **not built yet** (see the feature table).
+REST API shows the data, its freshness and the run history. Users sign in (JWT, three roles), and a web
+frontend (**ColdWatch**) shows every city on a 3D globe. The rule engine that will turn weather into
+**Warning/Critical alerts** for each room is designed but **not built yet** (see the feature table).
 
 **What it does**
 - Manages locations (cities with coordinates and time zone) through a REST API.
@@ -16,6 +17,9 @@ into **Warning/Critical alerts** for each room is designed but **not built yet**
 - Stores observations and forecasts append-only, with a record of every run and every city attempt.
 - Shows the latest weather per city with a "stale / fresh" verdict, and reports stale data on `/health`.
 - Returns every error in one format (ProblemDetails) with a correlation id you can find in the logs.
+- Login with JWT and three roles; only Administrators may change locations or trigger a fetch.
+- A React frontend: login, and an Overview globe with each city's day high/low, freshness, a 48 h chart
+  and the last fetch run.
 
 ---
 
@@ -29,15 +33,20 @@ into **Warning/Critical alerts** for each room is designed but **not built yet**
 | Weather API: readings, latest + freshness, fetch-run history, manual trigger | ✅ Done |
 | Health check (`/health`: MySQL + weather freshness, JSON) | ✅ Done |
 | Error handling: ProblemDetails for every error, correlation id, request logging, 400/404/409/422/503/500 mapping | ✅ Done |
-| Swagger / OpenAPI documentation | ✅ Done |
+| Swagger / OpenAPI documentation (with **Authorize** button, required/nullable fields exact) | ✅ Done |
+| JWT authentication with roles (Room Operator, Regional Manager, Administrator); Administrator-only location writes and manual fetch | ✅ Done |
+| Demo users seeder (development only) | ✅ Done (users only; rooms/products/stock need their tables) |
+| CORS for the frontend (configurable origins) | ✅ Done |
+| Frontend Part 1: login, app shell, Overview globe (temperature / humidity / freshness layers, day strip, city panel with 48 h chart, list view, 2D fallback), fetch-run strip + admin "Fetch weather now" | ✅ Done |
+| Frontend: Alerts, Rooms screens and the globe's Alerts layer | ❌ Not built — need the alerts/rooms backend |
+| Frontend: Weather history and Admin screens | ⏳ Part 2 (the API endpoints exist) |
 | Diagrams (component, ERD from the real database, application architecture, weather flow) | ✅ Done |
 | Storage rooms (incl. cooling capacity) | ❌ Not built |
 | Room requirements with history (temperature / humidity ranges) | ❌ Not built |
 | Products | ❌ Not built |
 | Stock movements (stock derived from movements) | ❌ Not built |
-| JWT authentication with roles (Room Operator, Regional Manager, Administrator) | ❌ Not built |
 | Rule engine (weather vs. room requirements) and alerts API (list, acknowledge, resolve, simulate) | ❌ Not built |
-| Demo data seeder (users, rooms, products, stock) | ❌ Not built — needs the tables above |
+| Demo data for rooms, products, stock | ❌ Not built — needs the tables above |
 | Retention job for old forecast rows | 🔮 Future |
 
 ---
@@ -59,6 +68,9 @@ into **Warning/Critical alerts** for each room is designed but **not built yet**
 | **Docker Compose** | Everyone on the team gets the same MySQL version with one command. |
 | **Open-Meteo** | Free weather API with no API key, current + hourly forecast, and UTC unix times on request. |
 | **Microsoft.Extensions.Http.Resilience (Polly v8)** | Microsoft's supported way to add retry, circuit breaker and timeouts to an `HttpClient`. |
+| **JWT bearer tokens (`Microsoft.AspNetCore.Authentication.JwtBearer`)** | Stateless login that the API checks on every request; roles travel inside the token as a `role` claim. |
+| **ASP.NET Core Identity `PasswordHasher`** | Proven PBKDF2 password hashing with a random salt per user, without pulling in the full Identity database schema. |
+| **React + Vite frontend** | See [frontend/README.md](frontend/README.md) for each frontend tool and why it was chosen. |
 | **BackgroundService + PeriodicTimer** | Built into .NET, no extra scheduler library; ticks never overlap. |
 | **MySQL `GET_LOCK`** | A lock every process can see (API + Worker), so two weather runs never overlap; freed automatically if a process dies. |
 
@@ -90,12 +102,13 @@ The solution uses a **layered (clean) architecture**. Each layer has one job, an
 
 | Project | Responsibility | References |
 |---|---|---|
-| `StorageAlerts.Domain` | Business entities (`Location`, `WeatherReading`, `WeatherFetchRun`, `WeatherFetchAttempt`) and enums. | nothing |
-| `StorageAlerts.Application` | Use cases (`LocationService`, `WeatherIngestionService`, `WeatherQueryService`), DTOs, validators, **interfaces** (`ILocationRepository`, `IWeatherProvider`, `IDistributedLock`, ...), `WeatherOptions`. | Domain |
-| `StorageAlerts.Infrastructure` | Dapper repositories, `DbConnectionFactory`, DbUp migrator, SQL scripts, Open-Meteo + Fake weather providers, Polly pipeline, MySQL lock, health checks. | Application, Domain |
-| `StorageAlerts.Api` | Controllers, error handling, Swagger, `Program.cs`. | Application, Infrastructure (*only* for DI registration) |
+| `StorageAlerts.Domain` | Business entities (`Location`, `WeatherReading`, `WeatherFetchRun`, `WeatherFetchAttempt`, `User`) and enums (incl. `UserRole`). | nothing |
+| `StorageAlerts.Application` | Use cases (`LocationService`, `WeatherIngestionService`, `WeatherQueryService`, `AuthService`), DTOs, validators, **interfaces** (`ILocationRepository`, `IWeatherProvider`, `IDistributedLock`, `IUserRepository`, `IPasswordHasher`, `IAccessTokenIssuer`, ...), `WeatherOptions`. | Domain |
+| `StorageAlerts.Infrastructure` | Dapper repositories, `DbConnectionFactory`, DbUp migrator, SQL scripts, Open-Meteo + Fake weather providers, Polly pipeline, MySQL lock, health checks, JWT token issuer, password hasher, demo-user seeder. | Application, Domain |
+| `StorageAlerts.Api` | Controllers, error handling, Swagger, JWT validation + roles + CORS (`Auth/AuthSetup.cs`), `Program.cs`. | Application, Infrastructure (*only* for DI registration) |
 | `StorageAlerts.Worker` | Scheduled weather fetch (`WeatherFetchWorker`). A second process next to the API. | Application, Infrastructure |
-| `StorageAlerts.Tests` | Unit tests: services with faked repositories, Open-Meteo parser, the real Polly pipeline with a fake network. | Application, Domain, Infrastructure |
+| `StorageAlerts.Tests` | Unit tests: services with faked repositories, Open-Meteo parser, the real Polly pipeline with a fake network, auth. | Application, Domain, Infrastructure |
+| `frontend/` | React web app (not a .NET project). Talks to the Api over HTTP only. | — |
 
 **Request flow (always):**
 `Controller → Service (interface) → Repository (interface) → Dapper → MySQL`.
@@ -120,8 +133,9 @@ StorageWeatherAlerts/
 │   ├── StorageAlerts.Domain/          Entities (Location, WeatherReading, ...) and enums
 │   ├── StorageAlerts.Infrastructure/  Dapper repositories, DbConnectionFactory, DbUp, Scripts/*.sql
 │   └── StorageAlerts.Worker/          Scheduled weather fetch (BackgroundService)
+├── frontend/                          React + Vite web app (ColdWatch), own README
 ├── tests/
-│   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather, ErrorHandling) + TestData/
+│   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather, ErrorHandling, Auth) + TestData/
 ├── docs/
 │   ├── diagrams/                      .drawio + Mermaid .md diagrams, png/ exports
 │   └── specification.md               Design specification
@@ -163,6 +177,7 @@ drawio -x -f png -o docs/diagrams/png docs/diagrams/*.drawio
 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | `dotnet --list-sdks` (must list a `10.0.x` SDK) |
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/macOS) or Docker Engine (Linux) | `docker --version` and `docker compose version` |
 | [Git](https://git-scm.com/) | `git --version` |
+| [Node.js](https://nodejs.org/) **20.19+ or 22.12+** (frontend only) | `node -v` |
 
 Optional, to browse the database: [MySQL Workbench](https://www.mysql.com/products/workbench/) or [DBeaver](https://dbeaver.io/).
 
@@ -226,6 +241,22 @@ $env:ConnectionStrings__Default="Server=localhost;Port=3306;Database=storage_ale
 
 The environment variable only lives in that terminal window, so run the next steps in the same window.
 
+**5b. Give the API a JWT signing key** (required: the API refuses to start without one).
+It signs the login tokens, so it is a secret: at least 32 characters, random, never committed.
+
+```bash
+# Linux / macOS
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/StorageAlerts.Api
+```
+
+```powershell
+# Windows PowerShell
+$bytes = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --project src/StorageAlerts.Api
+```
+
+(Environment-variable alternative: `Jwt__SigningKey=...`.) Changing the key later signs everyone out.
+
 > **`SslMode=None` is only acceptable for the local Docker database.** For any shared or hosted
 > database use `SslMode=Required` (or stricter) and remove `AllowPublicKeyRetrieval=True`.
 
@@ -237,15 +268,15 @@ dotnet build
 dotnet run --project src/StorageAlerts.Api
 ```
 
-On startup the API creates the tables and seeds four cities. You should see
-`Database migrated successfully (5 script(s) applied).` and `Now listening on: http://localhost:5080`.
+On startup the API creates the tables, seeds four cities and (in Development only) the demo users. You should see
+`Database migrated successfully (6 script(s) applied).`, `Demo data: 4 user(s) created` and
+`Now listening on: http://localhost:5080`.
 
 **7. Open Swagger:** <http://localhost:5080/swagger>
 
-> There is no login yet (JWT authentication is not built), so there is no **Authorize** button and every
-> endpoint can be called directly.
-
-Try `GET /api/locations`: it returns Karachi, Lahore, Islamabad and Quetta.
+Every endpoint except login and `/health` needs a token. In Swagger: run `POST /api/auth/login` with
+`{"username": "admin", "password": "<demo password>"}` (see *Demo accounts*), copy `accessToken`, click
+**Authorize** and paste it. Then try `GET /api/locations`: it returns Karachi, Lahore, Islamabad and Quetta.
 Health check: <http://localhost:5080/health>
 
 **8. Start the weather Worker in a SECOND terminal** (keep the API running in the first):
@@ -259,6 +290,25 @@ the environment-variable option, set `ConnectionStrings__Default` in this termin
 Within a few seconds you should see lines like `Weather run 1: Karachi OK in 750 ms, 59 readings stored.`
 (the number of readings is 1 observation + the forecast hours left in the next `ForecastDays` days, so it changes during the day).
 More in [Weather ingestion](#6-weather-ingestion).
+
+**9. Start the frontend in a THIRD terminal:**
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173> and sign in with a demo account. The dev server forwards `/api` to the API on
+port 5080. Details: [frontend/README.md](frontend/README.md).
+
+**Summary: three terminals**
+
+| Terminal | Command | Address |
+|---|---|---|
+| 1 | `dotnet run --project src/StorageAlerts.Api` | <http://localhost:5080/swagger> |
+| 2 | `dotnet run --project src/StorageAlerts.Worker` | (no web address; writes weather) |
+| 3 | `cd frontend && npm run dev` | <http://localhost:5173> |
 
 ---
 
@@ -427,7 +477,10 @@ So the rule is simple:
 | MySQL unreachable or timed out | 503 + `Retry-After: 30` | `GlobalExceptionHandler` + `DatabaseErrors.IsUnavailable` |
 | Client closed the request | nothing sent, logged at Information | `GlobalExceptionHandler` |
 | Anything else | 500, generic message | `GlobalExceptionHandler` |
-| Unknown URL (and later 401/403) | 404/401/403 ProblemDetails | `UseStatusCodePages` |
+| Unknown URL | 404 ProblemDetails | `UseStatusCodePages` |
+| No / invalid / expired token | 401 ProblemDetails + `WWW-Authenticate: Bearer` ("Your session has expired…" when expired) | `AuthSetup` (JwtBearer `OnChallenge`) |
+| Wrong username or password | 401 "Invalid username or password." (same text for unknown user, so names cannot be guessed) | `AuthService` |
+| Signed in but wrong role | 403 ProblemDetails "Your role does not allow this action." | `AuthSetup` (`OnForbidden`) |
 
 Normal outcomes (not found, duplicate, invalid input) are **not** exceptions: services return a
 `ServiceResult` and the controller maps it. The exception types are the safety net.
@@ -437,7 +490,7 @@ never sees stack traces, SQL or file paths.
 **Correlation id.** Send `X-Correlation-Id: my-id` (letters, digits, `-_.:`, max 64) or let the API create one.
 It comes back in the `X-Correlation-Id` response header and in every error body, and every log line of
 that request carries it. **Request log:** one line per request with method, path, status, duration,
-correlation id and user (`anonymous` until auth exists). The query string, headers and body are never
+correlation id and user (the token's `sub` user id, or `anonymous`). The query string, headers and body are never
 logged, so passwords and tokens cannot end up in logs.
 
 ```
@@ -457,7 +510,7 @@ run as `Failed`.
 dotnet test
 ```
 
-The tests in `tests/StorageAlerts.Tests` need no database and no internet (27 tests):
+The tests in `tests/StorageAlerts.Tests` need no database and no internet (35 tests):
 
 | Test class | What it proves |
 |---|---|
@@ -466,28 +519,33 @@ The tests in `tests/StorageAlerts.Tests` need no database and no internet (27 te
 | `WeatherResilienceTests` | The **real** Polly pipeline with a fake network: 503, 503, 200 → succeeds after retries; 400 → exactly one call (no retry). |
 | `WeatherIngestionServiceTests` | One city fails, two succeed → `PartialFailure` and the good cities are still saved; lock not acquired → `Skipped`, provider never called. |
 | `GlobalExceptionHandlerTests` | One test per mapping: validation 400, not found 404, duplicate 409, business rule 422, timeout 503 + `Retry-After`, client cancel (no body), unknown 500 (no internals in Production, stack trace only in Development, `correlationId` present). |
+| `AuthTests` | Password hashing is salted and verifies; login returns a token with the `role` claim and ~60 min expiry; unknown user, inactive user and wrong password all give the same 401 message; empty fields → validation; demo seeder is idempotent and does nothing when disabled. |
 | `CorrelationIdAndDatabaseErrorTests` | Correlation id reused / created / unsafe value replaced; a real "cannot connect" `MySqlException` counts as unavailable (503). |
+
+Frontend tests (36, Vitest): `cd frontend && npm test` — see [frontend/README.md](frontend/README.md#8-tests).
 
 ---
 
 ## 11. API overview
 
-Role needed: **none for now** — JWT roles are not built, so every endpoint is open. The planned role is
-in brackets (e.g. the manual trigger is meant for *Administrator* only).
+Send the token from login as `Authorization: Bearer <token>`. **Any signed-in user** = any of the three roles.
+Without a valid token every protected endpoint answers **401**; with the wrong role, **403**.
 
-| Method | URL | Success | Errors |
-|---|---|---|---|
-| GET | `/api/locations` | 200 — list of active locations | — |
-| GET | `/api/locations/{id}` | 200 — one location | 404 |
-| POST | `/api/locations` | 201 — created, with `Location` header | 400 validation, 409 duplicate name+country |
-| PUT | `/api/locations/{id}` | 200 — updated location | 400, 404, 409 |
-| DELETE | `/api/locations/{id}` | 204 — soft deleted (`is_active = false`) | 404 |
-| GET | `/api/weather/readings?locationId=&type=&fromUtc=&toUtc=&page=1&pageSize=50` | 200 — paged readings, newest first | 400 (pageSize > 200, fromUtc > toUtc, bad type) |
-| GET | `/api/locations/{id}/weather/latest` | 200 — latest observation, current forecast, freshness, local times | 404 |
-| GET | `/api/weather/fetch-runs?page=&pageSize=` | 200 — run history, newest first | 400 |
-| GET | `/api/weather/fetch-runs/{id}` | 200 — one run + per-location attempts | 404 |
-| POST | `/api/weather/fetch-runs` *(planned: Administrator)* | 202 — manual run executed, body = summary | 409 (a run is already in progress) |
-| GET | `/health` | 200 `Healthy` or `Degraded` (JSON per check) | 503 `Unhealthy` (MySQL unreachable) |
+| Method | URL | Who | Success | Errors |
+|---|---|---|---|---|
+| POST | `/api/auth/login` | anyone | 200 — `accessToken`, `expiresAtUtc`, `user` | 400 empty fields, 401 wrong username/password |
+| GET | `/api/auth/me` | any signed-in user | 200 — id, username, displayName, role | 401 |
+| GET | `/api/locations` | any signed-in user | 200 — list of active locations | 401 |
+| GET | `/api/locations/{id}` | any signed-in user | 200 — one location | 401, 404 |
+| POST | `/api/locations` | **Administrator** | 201 — created, with `Location` header | 400 validation, 401, 403, 409 duplicate name+country |
+| PUT | `/api/locations/{id}` | **Administrator** | 200 — updated location | 400, 401, 403, 404, 409 |
+| DELETE | `/api/locations/{id}` | **Administrator** | 204 — soft deleted (`is_active = false`) | 401, 403, 404 |
+| GET | `/api/weather/readings?locationId=&type=&fromUtc=&toUtc=&page=1&pageSize=50` | any signed-in user | 200 — paged readings, newest first | 400 (pageSize > 200, fromUtc > toUtc, bad type), 401 |
+| GET | `/api/locations/{id}/weather/latest` | any signed-in user | 200 — latest observation, current forecast, freshness, local times | 401, 404 |
+| GET | `/api/weather/fetch-runs?page=&pageSize=` | any signed-in user | 200 — run history, newest first | 400, 401 |
+| GET | `/api/weather/fetch-runs/{id}` | any signed-in user | 200 — one run + per-location attempts | 401, 404 |
+| POST | `/api/weather/fetch-runs` | **Administrator** | 202 — manual run executed, body = summary | 401, 403, 409 (a run is already in progress) |
+| GET | `/health` | anyone | 200 `Healthy` or `Degraded` (JSON per check) | 503 `Unhealthy` (MySQL unreachable) |
 
 All errors use the **ProblemDetails** format (RFC 7807) and include `traceId` and `correlationId`
 (see *Error handling*). Any endpoint can also answer **503** (database down) or **500**. Validation errors
@@ -529,6 +587,12 @@ Full, live documentation (try requests in the browser): **<http://localhost:5080
 | `Database:MigrationRetryDelaySeconds` | Seconds between those tries (default 3). |
 | `Logging:LogLevel:*` | Minimum log level per category (`Information`, `Warning`, ...). |
 | `AllowedHosts` | Host names the server answers to (`*` = any). |
+| `Jwt:Issuer` / `Jwt:Audience` | Written into every token and checked on every request (`StorageAlerts.Api` / `StorageAlerts.Clients`). |
+| `Jwt:SigningKey` | **Secret**, min. 32 characters. Empty in the committed file; set it with user-secrets or `Jwt__SigningKey` (Getting started, step 5b). The API will not start without it. |
+| `Jwt:ExpiryMinutes` | Token lifetime, 5–1440 (default 60). There is no refresh token: after this, sign in again. |
+| `Cors:AllowedOrigins` | Browser origins allowed to call the API directly (default `http://localhost:5173`). Not needed with the Vite proxy; needed when the frontend is served from another address. |
+| `Seed:DemoData` | `true` = create the demo users on startup if missing. `false` in `appsettings.json`, `true` in `appsettings.Development.json`. Never runs in the Production environment. |
+| `Seed:DemoPassword` | Password given to the demo users (min. 8 characters). Only set in `appsettings.Development.json`. |
 
 **`Weather` section** (in `src/StorageAlerts.Api/appsettings.json` **and** `src/StorageAlerts.Worker/appsettings.json`;
 each process reads its own file). Every value is checked at startup: a value outside its range stops
@@ -562,8 +626,8 @@ in plain words; Polly's built-in logs would add a stack trace per failed attempt
 
 `.env` (Docker only): `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_HOST_PORT`.
 
-There are **no `Jwt`, `Alerts`, `Seed` or `Demo` sections**: authentication, alerts and the demo seeder
-are not built, so the app reads no such settings.
+There is **no `Alerts` section**: alerts are not built, so the app reads no such settings.
+The Worker has no `Jwt` section: it does not sign in to anything.
 
 Error handling has no settings: the `Retry-After` value for 503 is the constant
 `GlobalExceptionHandler.RetryAfterSeconds` (30 s), and stack traces are shown only when the environment is `Development`.
@@ -572,39 +636,57 @@ Error handling has no settings: the `Retry-After` value for 503 is the constant
 
 ## 13. Demo accounts (development only)
 
-None yet. JWT authentication and users are not built, so there is nothing to log in with and every
-endpoint is open. (When auth is added, the demo passwords belong in this section only.)
+Created on startup by `DemoDataSeeder` **only** when `Seed:DemoData` is `true` (it is, in
+`appsettings.Development.json`) and the environment is not Production. Existing users are never changed.
+
+| Username | Role | Can |
+|---|---|---|
+| `admin` | Administrator | everything, incl. location changes and "Fetch weather now" |
+| `manager` | Regional manager | read everything |
+| `operator1` | Room operator | read everything |
+| `operator2` | Room operator | read everything |
+
+Password for all four: **`ColdWatch-Demo-2026`** (from `Seed:DemoPassword` in `appsettings.Development.json`).
+This is a **development-only** password, committed on purpose so the team and the examiner can sign in.
+It is never used in Production: there, `Seed:DemoData` is `false` and the seeder does not run.
 
 ---
 
 ## 14. Demo walkthrough (about 5 minutes, what works today)
 
-Start MySQL, the API (terminal 1) and the Worker (terminal 2) as in *Getting started*. Open <http://localhost:5080/swagger>.
+Start MySQL, the API (terminal 1), the Worker (terminal 2) and the frontend (terminal 3) as in *Getting started*.
 
-1. **Locations** — `GET /api/locations`: Karachi, Lahore, Islamabad, Quetta. `POST /api/locations` with
+0. **Frontend** — open <http://localhost:5173>. Sign in as `operator1` with a wrong password: "Invalid username or
+   password." with a reference id. Sign in correctly: the Overview globe shows the four cities with today's high/low,
+   coloured by temperature. Switch Layers to Humidity and Data freshness, pick another day, click Karachi for the
+   48 h chart. There is no Admin item and no "Fetch weather now". Sign out and sign in as `admin`: Admin appears;
+   "Fetch weather now" → confirm → toast "Weather fetched: 4 of 4 locations".
+1. **Swagger login** — open <http://localhost:5080/swagger>, `POST /api/auth/login` as `operator1`, **Authorize** with
+   the token. `POST /api/weather/fetch-runs` → **403**. Log in as `admin` and authorize again for the next steps.
+2. **Locations** — `GET /api/locations`: Karachi, Lahore, Islamabad, Quetta. `POST /api/locations` with
    `"countryCode": "P"` → **400** with field errors; post Karachi again → **409**.
-2. **The scheduled run** — in the Worker terminal: `Weather run N (Scheduled) started`, one line per city
+3. **The scheduled run** — in the Worker terminal: `Weather run N (Scheduled) started`, one line per city
    with duration and readings stored, then `finished: Succeeded`.
-3. **Latest weather** — `GET /api/locations/1/weather/latest`: observation, forecast, `validAtLocal`
+4. **Latest weather** — `GET /api/locations/1/weather/latest`: observation, forecast, `validAtLocal`
    (+05:00) next to UTC, and `freshness.isStale = false`.
-4. **Manual run + overlap** — click **Execute** on `POST /api/weather/fetch-runs` twice quickly (or two
+5. **Manual run + overlap** — click **Execute** on `POST /api/weather/fetch-runs` twice quickly (or two
    browser tabs): one **202**, the other **409** (recorded as a `Skipped` run).
-5. **Audit trail** — `GET /api/weather/fetch-runs` then `GET /api/weather/fetch-runs/{id}`: each city's
+6. **Audit trail** — `GET /api/weather/fetch-runs` then `GET /api/weather/fetch-runs/{id}`: each city's
    attempt, duration and row count. `GET /api/weather/readings?locationId=1&type=Forecast`: older forecasts
    for the same hour are still there (append-only).
-6. **Provider down** — stop the Worker, restart it with a broken URL:
+7. **Provider down** — stop the Worker, restart it with a broken URL:
    `Weather__BaseUrl=http://127.0.0.1:9/ Weather__RetryBaseDelaySeconds=0 dotnet run --project src/StorageAlerts.Worker`
    (PowerShell: `$env:Weather__BaseUrl="http://127.0.0.1:9/"; $env:Weather__RetryBaseDelaySeconds="0"; dotnet run --project src/StorageAlerts.Worker`).
    Retries are logged, the circuit **opens**, every city is recorded as failed, nothing crashes.
-7. **Health** — <http://localhost:5080/health>: `mysql` Healthy, `weather-freshness` Healthy (or Degraded
+8. **Health** — <http://localhost:5080/health>: `mysql` Healthy, `weather-freshness` Healthy (or Degraded
    with the city names once data is older than `StaleAfterMinutes`).
-8. **Errors and correlation id** — call `GET /api/locations/999` with header `X-Correlation-Id: demo-1`
-   (e.g. `curl -i -H "X-Correlation-Id: demo-1" http://localhost:5080/api/locations/999`): 404
+9. **Errors and correlation id** — call `GET /api/locations/999` with header `X-Correlation-Id: demo-1`
+   (e.g. `curl -i -H "Authorization: Bearer $TOKEN" -H "X-Correlation-Id: demo-1" http://localhost:5080/api/locations/999`): 404
    ProblemDetails with `"correlationId": "demo-1"`, and the same id in the API's request log line.
-9. **Bad config** — `Weather__IntervalMinutes=0 dotnet run --project src/StorageAlerts.Worker` stops at
+10. **Bad config** — `Weather__IntervalMinutes=0 dotnet run --project src/StorageAlerts.Worker` stops at
    once with `The field IntervalMinutes must be between 5 and 1440`.
 
-Not possible yet (not built): log in, rooms and stock, heatwave simulation, alerts, acknowledge/resolve, 403 for wrong roles.
+Not possible yet (not built): rooms and stock, heatwave simulation, alerts, acknowledge/resolve.
 
 ---
 
@@ -626,6 +708,11 @@ Not possible yet (not built): log in, rooms and stock, heatwave simulation, aler
 | Worker logs `Weather tables are missing ... Start the API once` | The Worker started before the API had migrated the database. Start the API once; the Worker retries at its next interval (or restart it). |
 | `Startup stopped, invalid configuration: ... Weather ...` | A `Weather` value is outside its allowed range (see the Weather table in *Configuration*). Fix it in `appsettings.json` or the environment variable. |
 | `DateTime.Kind must not be Local when DateTimeKind setting is Utc` | Some code used `DateTime.Now`. Use `DateTime.UtcNow`. |
+| API stops with `Jwt:SigningKey ... at least 32 characters` / `The SigningKey field is required` | The JWT key is not set. Run step 5b of *Getting started*. |
+| Every request returns **401** although you logged in | Token expired (60 min) or the signing key changed. Log in again (in Swagger: **Authorize** with the new token). |
+| **403** on POST/PUT/DELETE locations or `POST /api/weather/fetch-runs` | Only `Administrator` may do that. Log in as `admin`. |
+| Login: `Invalid username or password` with the demo accounts | The demo users are created only in Development with `Seed:DemoData=true`. Check the API log for `Demo data: ...`. The password is in *Demo accounts*. |
+| Frontend problems (blank globe, CORS, port 5173 busy) | See [frontend/README.md](frontend/README.md#11-troubleshooting). |
 | `You must install or update .NET to run this application ... Microsoft.NETCore.App 10.0` or `NETSDK1045: The current .NET SDK does not support targeting .NET 10.0` | Install the .NET 10 SDK (see Prerequisites). |
 
 ---
@@ -636,6 +723,7 @@ Not possible yet (not built): log in, rooms and stock, heatwave simulation, aler
 - [Diagrams](docs/diagrams/) — [component](docs/diagrams/component-diagram.md), [ERD](docs/diagrams/erd.md),
   [application architecture](docs/diagrams/application-architecture.md), [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
   (each also as `.drawio` and in `png/`)
+- [Frontend README](frontend/README.md)
 - [Contribution statement](CONTRIBUTIONS.md)
 
 ---
