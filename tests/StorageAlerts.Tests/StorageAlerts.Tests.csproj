@@ -18,6 +18,8 @@
     <ProjectReference Include="..\..\src\StorageAlerts.Domain\StorageAlerts.Domain.csproj" />
     <!-- Needed to test the Open-Meteo parser and the real Polly pipeline (both live in Infrastructure). -->
     <ProjectReference Include="..\..\src\StorageAlerts.Infrastructure\StorageAlerts.Infrastructure.csproj" />
+    <!-- Needed to unit-test the error handling (GlobalExceptionHandler, CorrelationIdMiddleware). -->
+    <ProjectReference Include="..\..\src\StorageAlerts.Api\StorageAlerts.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

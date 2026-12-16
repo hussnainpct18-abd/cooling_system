@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.OpenApi.Models;
@@ -13,17 +12,13 @@ public static class DependencyInjection
     {
         // Enums are sent as names ("Succeeded", "Forecast"), not numbers: readable and stable for clients.
         services.AddControllers()
-            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            // Bad JSON / wrong types / unknown enum values: the same 400 shape as our validation errors.
+            .ConfigureApiBehaviorOptions(options =>
+                options.InvalidModelStateResponseFactory = ProblemDetailsSetup.InvalidModelState);
 
-        // Every error response uses the ProblemDetails format (RFC 7807) and carries a traceId.
-        services.AddProblemDetails(options =>
-        {
-            options.CustomizeProblemDetails = context =>
-            {
-                context.ProblemDetails.Extensions["traceId"] =
-                    Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
-            };
-        });
+        // Every error response uses the ProblemDetails format (RFC 7807) with "traceId" and "correlationId".
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsSetup.Customize);
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
         services.AddEndpointsApiExplorer();

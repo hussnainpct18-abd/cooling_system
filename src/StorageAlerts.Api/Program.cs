@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using StorageAlerts.Api;
 using StorageAlerts.Api.Health;
+using StorageAlerts.Api.Middleware;
 using StorageAlerts.Application;
 using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure;
@@ -32,8 +33,10 @@ catch (Exception ex)
 }
 
 // ---- 3. HTTP pipeline (order matters: each step wraps the ones below it) ----
-app.UseExceptionHandler(); // uses GlobalExceptionHandler -> 500 ProblemDetails
-app.UseStatusCodePages();  // empty 4xx responses (e.g. unknown URL) also become ProblemDetails
+app.UseMiddleware<CorrelationIdMiddleware>();  // 1st: every later log line and error body gets the id
+app.UseMiddleware<RequestLoggingMiddleware>(); // outside the handler, so it logs the FINAL status (500, 503 ...)
+app.UseExceptionHandler(); // uses GlobalExceptionHandler -> 400/404/409/422/503/500 ProblemDetails
+app.UseStatusCodePages();  // empty 4xx responses (unknown URL, later 401/403) also become ProblemDetails
 
 if (app.Environment.IsDevelopment())
 {
