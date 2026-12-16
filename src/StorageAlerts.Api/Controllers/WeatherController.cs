@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StorageAlerts.Application.Common;
 using StorageAlerts.Application.Weather;
@@ -8,6 +9,7 @@ namespace StorageAlerts.Api.Controllers;
 /// <summary>
 /// Weather data: stored readings, latest weather per location (with freshness), fetch-run
 /// history, and a manual "fetch now" trigger. Read-only except for the trigger.
+/// Any logged-in user may read; only an Administrator may trigger a run.
 /// </summary>
 [Route("api/weather")]
 public class WeatherController : ApiControllerBase
@@ -90,11 +92,13 @@ public class WeatherController : ApiControllerBase
     /// (database lock shared with the Worker), so a second trigger gets 409.
     /// </remarks>
     /// <response code="202">The run was executed; body = run summary (check "status").</response>
+    /// <response code="403">Only an Administrator may trigger a run.</response>
     /// <response code="409">Another run is already in progress (recorded as a Skipped run).</response>
     [HttpPost("fetch-runs")]
+    [Authorize(Roles = nameof(UserRole.Administrator))]
     [ProducesResponseType(typeof(WeatherFetchRunSummary), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    // TODO (Auth milestone): [Authorize(Roles = "Administrator")] - only admins may trigger runs.
     public async Task<ActionResult<WeatherFetchRunSummary>> TriggerFetchRun()
     {
         // CancellationToken.None on purpose: once started, a run should finish and be recorded,

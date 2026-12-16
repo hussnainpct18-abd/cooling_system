@@ -34,6 +34,9 @@ public abstract class ApiControllerBase : ControllerBase
             case ResultStatus.NotFound:
                 return Problem(statusCode: StatusCodes.Status404NotFound, title: "Not found", detail: result.Error);
 
+            case ResultStatus.Unauthorized:
+                return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized", detail: result.Error);
+
             case ResultStatus.Conflict:
                 return Problem(statusCode: StatusCodes.Status409Conflict, title: "Conflict", detail: result.Error);
 

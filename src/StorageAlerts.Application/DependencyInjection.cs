@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using StorageAlerts.Application.Auth;
 using StorageAlerts.Application.Common;
 using StorageAlerts.Application.Locations;
 using StorageAlerts.Application.Weather;
@@ -23,6 +24,10 @@ public static class DependencyInjection
         services.AddScoped<IWeatherQueryService, WeatherQueryService>();
         services.AddSingleton<IValidator<WeatherReadingQuery>, WeatherReadingQueryValidator>();
         services.AddSingleton<IValidator<PagedQuery>, PagedQueryValidator<PagedQuery>>();
+
+        // Auth: login use case (the token issuer and hasher come from Infrastructure).
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<IValidator<LoginRequest>, LoginRequestValidator>();
 
         return services;
     }

@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StorageAlerts.Application.Locations;
+using StorageAlerts.Domain.Enums;
 
 namespace StorageAlerts.Api.Controllers;
 
@@ -7,6 +9,7 @@ namespace StorageAlerts.Api.Controllers;
 /// Locations (cities/sites) where cold storage rooms are. The controller is deliberately
 /// thin: it receives HTTP, calls <see cref="ILocationService"/>, and returns HTTP.
 /// It never touches the repository or SQL.
+/// Reading needs any logged-in user; creating, changing and deleting need the Administrator role.
 /// </summary>
 [Route("api/locations")]
 public class LocationsController : ApiControllerBase
@@ -57,11 +60,14 @@ public class LocationsController : ApiControllerBase
     /// <response code="201">Created. The Location header holds the new resource URL.</response>
     /// <response code="400">Validation failed. "errors" lists each field and its messages.</response>
     /// <response code="409">A location with the same name and country already exists.</response>
+    /// <response code="403">Only an Administrator may create locations.</response>
     [HttpPost]
+    [Authorize(Roles = nameof(UserRole.Administrator))]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(LocationResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<LocationResponse>> Create(CreateLocationRequest request,
         CancellationToken cancellationToken)
     {
@@ -81,11 +87,13 @@ public class LocationsController : ApiControllerBase
     /// <response code="404">No active location has this id.</response>
     /// <response code="409">Another location already has this name and country.</response>
     [HttpPut("{id:int}")]
+    [Authorize(Roles = nameof(UserRole.Administrator))]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(LocationResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<LocationResponse>> Update(int id, UpdateLocationRequest request,
         CancellationToken cancellationToken)
     {
@@ -97,8 +105,10 @@ public class LocationsController : ApiControllerBase
     /// <response code="204">Deactivated.</response>
     /// <response code="404">No active location has this id.</response>
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = nameof(UserRole.Administrator))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         var result = await _locationService.DeleteAsync(id, cancellationToken);

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Claims;
 
 namespace StorageAlerts.Api.Middleware;
 
@@ -32,8 +31,8 @@ public sealed class RequestLoggingMiddleware
             stopwatch.Stop();
             var statusCode = context.Response.StatusCode;
 
-            // NameIdentifier ("sub" claim) is filled once JWT authentication is added; until then "anonymous".
-            var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous";
+            // "sub" claim of the JWT = user id; "anonymous" for login, /health or requests without a token.
+            var userId = context.User.FindFirst("sub")?.Value ?? "anonymous";
 
             // Always Information: this is a summary line. The ERROR itself (with its details) is logged once,
             // by GlobalExceptionHandler, so a failure never shows up as two error entries.

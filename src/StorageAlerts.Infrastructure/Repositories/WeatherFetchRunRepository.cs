@@ -111,7 +111,7 @@ public sealed class WeatherFetchRunRepository : IWeatherFetchRunRepository
     {
         await using var connection = await _connectionFactory.CreateConnectionAsync(ct);
         await using var results = await connection.QueryMultipleAsync(
-            new CommandDefinition(RunsPageSql, new { query.PageSize, query.Offset }, cancellationToken: ct));
+            new CommandDefinition(RunsPageSql, new { query.PageSize, Offset = query.GetOffset() }, cancellationToken: ct));
         var items = (await results.ReadAsync<WeatherFetchRun>()).ToList();
         var total = await results.ReadSingleAsync<long>();
         return new PagedResult<WeatherFetchRun>(items, query.Page, query.PageSize, total);

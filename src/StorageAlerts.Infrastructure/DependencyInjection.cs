@@ -1,10 +1,13 @@
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using StorageAlerts.Application.Auth;
 using StorageAlerts.Application.Locations;
 using StorageAlerts.Application.Weather;
+using StorageAlerts.Infrastructure.Auth;
 using StorageAlerts.Infrastructure.Persistence;
 using StorageAlerts.Infrastructure.Repositories;
 using StorageAlerts.Infrastructure.Weather;
@@ -38,6 +41,12 @@ public static class DependencyInjection
         // The Application layer asks for ILocationRepository; here we decide it is the Dapper one.
         services.AddScoped<ILocationRepository, LocationRepository>();
 
+        // Users + password hashing (used by login and by the demo seeder; harmless for the Worker).
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+        services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.AddScoped<DemoDataSeeder>();
+
         AddWeather(services, configuration);
 
         // GET /health runs these checks.
@@ -45,6 +54,20 @@ public static class DependencyInjection
             .AddCheck<MySqlHealthCheck>("mysql")
             .AddCheck<WeatherFreshnessHealthCheck>("weather-freshness", failureStatus: HealthStatus.Degraded);
 
+        return services;
+    }
+
+    /// <summary>
+    /// Token signing. Called by the API only: the Worker never issues tokens, so it does not need a signing key.
+    /// </summary>
+    public static IServiceCollection AddJwtTokenIssuer(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IAccessTokenIssuer, JwtTokenIssuer>();
         return services;
     }
 
