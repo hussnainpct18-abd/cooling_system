@@ -4,6 +4,510 @@
  */
 
 export interface paths {
+    "/api/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All rules in display order. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rules. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertRuleResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alert-rules/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes one rule's settings. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAlertRuleRequest"];
+                };
+            };
+            responses: {
+                /** @description The updated rule. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertRuleResponse"];
+                    };
+                };
+                /** @description Validation failed (e.g. a margin on a rule that has none). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No rule has this code. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Searches alerts (paged). Also used for polling with changedSinceUtc.
+         * @description Example: `?state=Open&state=Acknowledged&severity=Critical&locationId=1&sort=SeverityDesc`.
+         *
+         *     Polling: send `changedSinceUtc` = the `serverTimeUtc` of the previous response. Only alerts
+         *     changed after that time come back (any state, so a client also sees resolutions).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only these states (none = all states). */
+                    State?: components["schemas"]["AlertState"][];
+                    /** @description Only these severities. */
+                    Severity?: components["schemas"]["AlertSeverity"][];
+                    /** @description Only these condition families. */
+                    Family?: components["schemas"]["ConditionFamily"][];
+                    LocationId?: number;
+                    RoomId?: number;
+                    /** @description raised_at_utc >= this (UTC). */
+                    RaisedFromUtc?: string;
+                    /** @description raised_at_utc < this (UTC). Exclusive, so "to = next local midnight" includes the whole day. */
+                    RaisedToUtc?: string;
+                    /** @description Text in the room code, room name or summary (max 100 characters). */
+                    Search?: string;
+                    /**
+                     * @description Only alerts changed AFTER this time (UTC). For polling: send the serverTimeUtc of the previous
+                     *     response. Changed alerts come back whatever their state, so a client can also see resolutions.
+                     */
+                    ChangedSinceUtc?: string;
+                    /** @description Sort orders for GET /api/alerts (a fixed list, so no SQL text ever comes from the client). */
+                    Sort?: components["schemas"]["AlertSort"];
+                    /** @description 1-based page number. */
+                    Page?: number;
+                    /** @description Items per page, 1 to 200. */
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of alerts plus serverTimeUtc. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertListResponse"];
+                    };
+                };
+                /** @description Invalid paging, raisedFromUtc after raisedToUtc, unknown enum value or search too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts for the KPI chips and the dock badge. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts of unresolved alerts. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertSummaryResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One alert with its snapshot ("why it fired"), readings and timeline. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Alert id. */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The alert. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertDetailResponse"];
+                    };
+                };
+                /** @description No alert has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "I have seen it and I am on it." Any logged-in role. Allowed while Open or Acknowledged. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Alert id. */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Optional note (max 500) and the version you saw. */
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AcknowledgeAlertRequest"];
+                };
+            };
+            responses: {
+                /** @description Acknowledged; body = the updated alert. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertDetailResponse"];
+                    };
+                };
+                /** @description Note too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No alert has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Already resolved, or changed since the version you sent. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Closes the alert with a required note. Regional manager or Administrator only. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Alert id. */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            /** @description Required note (1-500) and the version you saw. */
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResolveAlertRequest"];
+                };
+            };
+            responses: {
+                /** @description Resolved; body = the updated alert. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertDetailResponse"];
+                    };
+                };
+                /** @description Note missing or too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Room operators may not resolve. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No alert has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Already resolved, or changed since the version you sent. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule-engine run history, newest first.
+         * @description Add `?fetchRunId=12` to find the evaluation a weather fetch run started.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only runs started by this weather fetch run (links a fetch run to its evaluation). */
+                    FetchRunId?: number;
+                    /** @description 1-based page number. */
+                    Page?: number;
+                    /** @description Items per page, 1 to 200. */
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of runs. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EvaluationRunResponsePagedResult"];
+                    };
+                };
+                /** @description Invalid paging. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Runs the rule engine now over the stored weather. Administrator only.
+         * @description Runs during the request (fast: no provider calls) and returns the run with its counters.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The evaluation ran; body = the run and the alerts it changed. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EvaluationResult"];
+                    };
+                };
+                /** @description Only an Administrator may start an evaluation. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Another evaluation is in progress (recorded as a Skipped run). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -116,6 +620,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the demo tool on? The frontend calls this to decide whether to show the Simulate tab. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The demo tool is enabled. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DemoStatusResponse"];
+                    };
+                };
+                /** @description The demo tool is disabled. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/weather-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stores a simulated reading (source "simulation") and runs the rule engine. Administrator only.
+         * @description Example body:
+         *
+         *         { "locationId": 1, "readingType": "Observation", "temperatureC": 41, "humidityPct": 40 }
+         *
+         *     The reading gets its own fetch run (trigger "Simulated"), exactly like real data.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SimulateWeatherRequest"];
+                };
+            };
+            responses: {
+                /** @description Stored; body = the evaluation it caused and the alerts it changed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SimulateWeatherResponse"];
+                    };
+                };
+                /** @description Values out of range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Only an Administrator may simulate. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Demo tool disabled, or unknown location. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations": {
         parameters: {
             query?: never;
@@ -123,10 +746,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists all active locations. */
+        /** Lists all active locations. An Administrator may add `?includeInactive=true`. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Also list deactivated locations (Administrator only). */
+                    includeInactive?: boolean;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -140,6 +766,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["LocationResponse"][];
+                    };
+                };
+                /** @description includeInactive asked by someone who is not an Administrator. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
                     };
                 };
             };
@@ -254,7 +889,7 @@ export interface paths {
                 };
             };
         };
-        /** Updates all editable fields of an active location. */
+        /** Updates a location. Send `isActive` to deactivate or reactivate it. */
         put: {
             parameters: {
                 query?: never;
@@ -297,7 +932,7 @@ export interface paths {
                         "application/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No active location has this id. */
+                /** @description No location has this id. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -306,7 +941,7 @@ export interface paths {
                         "application/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Another location already has this name and country. */
+                /** @description Another location already has this name and country, or it still has active rooms. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -355,8 +990,1141 @@ export interface paths {
                         "application/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description The location still has active rooms. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products ordered by name, each with the rooms that hold it now. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Also list deactivated products. */
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The products (may be empty). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates a product. Administrator only. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+            responses: {
+                /** @description Created. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Another product already has this name. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product (also when deactivated). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The product. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductResponse"];
+                    };
+                };
+                /** @description No product has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Edits a product. Send `isActive` to deactivate or reactivate it. Administrator only. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+            responses: {
+                /** @description The updated product. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No product has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Duplicate name, or deactivating a product that is still in stock. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Deactivates a product (soft delete). Refused while any room holds it. Administrator only. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deactivated. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No product has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The product is still in stock somewhere. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rooms with their effective range, outside limits and open alert counts, ordered by code. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only rooms of this location. */
+                    LocationId?: number;
+                    /** @description Only rooms with this status. */
+                    Status?: components["schemas"]["RoomStatus"];
+                    /** @description Part of the code or name, e.g. "KHI". */
+                    Search?: string;
+                    /** @description Also list deactivated (soft deleted) rooms. Default false. */
+                    IncludeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rooms (may be empty). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomResponse"][];
+                    };
+                };
+                /** @description A filter value is invalid. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates a room together with its first requirement. Administrator only. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description Created. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Another room already has this code. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One room. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The room. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomResponse"];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Edits a room's name, code, location and capacities (not its requirement). Administrator only. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description The updated room. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Another room already has this code. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Deactivates an empty room (soft delete) and resolves its open alerts. Administrator only. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The room and how many alerts were resolved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomStatusChangeResponse"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The room still holds stock, or the rule engine is running. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the room to Active, Maintenance or Offline. Leaving Active resolves the room's open alerts
+         *     (reason RoomNotOperational) and the rule engine skips the room until it is Active again.
+         *     Administrator only.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ChangeRoomStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The room and how many alerts were resolved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomStatusChangeResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The rule engine is running right now; try again in a moment. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The room's requirement history, newest first, each marked Past, Current or Upcoming. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The history. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RequirementResponse"][];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Adds a NEW requirement row that applies from `effectiveFromUtc` (default: now). Older rows are
+         *     never changed, so the history stays complete. Administrator only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRequirementRequest"];
+                };
+            };
+            responses: {
+                /** @description The new requirement. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RequirementResponse"];
+                    };
+                };
+                /** @description Validation failed (e.g. min ≥ max, start in the past). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A requirement with the same start time already exists. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The room's effective range (requirement made stricter by the products in stock), conflicts, outside
+         *     limits with their formulas, and the risk over the next 48 h of forecast. Add `?withProductId=3`
+         *     to preview the result as if that product were also in the room (nothing is saved).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    withProductId?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The conditions. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomConditionsResponse"];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room (or preview product) has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current stock per product, summed from the movements. Add `?asOfUtc=` for a past moment. */
+        get: {
+            parameters: {
+                query?: {
+                    asOfUtc?: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The stock lines with quantity above zero. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoomStockResponse"];
+                    };
+                };
+                /** @description asOfUtc is in the future. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The room's stock movements, newest first, paged and filtered. */
+        get: {
+            parameters: {
+                query?: {
+                    ProductId?: number;
+                    Direction?: components["schemas"]["StockDirection"];
+                    /** @description Movements at or after this time (UTC). */
+                    FromUtc?: string;
+                    /** @description Movements before this time (UTC, exclusive). */
+                    ToUtc?: string;
+                    /** @description 1-based page number. */
+                    Page?: number;
+                    /** @description Items per page, 1 to 200. */
+                    PageSize?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of movements. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StockMovementResponsePagedResult"];
+                    };
+                };
+                /** @description A filter value is invalid. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Records a stock movement IN or OUT. Stock is never edited directly: it is the sum of these rows.
+         *     An OUT larger than the quantity in the room is refused (422).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RecordMovementRequest"];
+                };
+            };
+            responses: {
+                /** @description The movement and the quantity after it. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordMovementResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description A Room operator who is not assigned to this room. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No room or product has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not enough stock for this OUT, or the room is not Active for an IN. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All users with their assigned rooms, ordered by username. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The users. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates a user. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateUserRequest"];
+                };
+            };
+            responses: {
+                /** @description Created (the response has no password). */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description Validation failed (e.g. weak password, unknown room). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description The username is taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes display name, role, active flag and room assignments. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateUserRequest"];
+                };
+            };
+            responses: {
+                /** @description The updated user. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No user has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description An administrator tried to deactivate or demote themselves. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sets a new password for a user. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description Done. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The password is too weak. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description No user has this id. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -621,6 +2389,204 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Body of POST /api/alerts/{id}/acknowledge. */
+        AcknowledgeAlertRequest: {
+            /** @description Optional note, max 500 characters. */
+            note?: string | null;
+            /**
+             * Format: int32
+             * @description Optional: the version you saw. If the alert changed since, you get 409.
+             */
+            expectedVersion?: number | null;
+        };
+        /** @description One alert changed by an evaluation (shown by the demo tool, with a link to the alert). */
+        AlertChange: {
+            /** Format: int64 */
+            alertId: number;
+            roomCode: string;
+            family: components["schemas"]["ConditionFamily"];
+            severity: components["schemas"]["AlertSeverity"];
+            change: components["schemas"]["AlertChangeType"];
+        };
+        /**
+         * @description What one evaluation did to one alert.
+         * @enum {string}
+         */
+        AlertChangeType: "Raised" | "Escalated" | "Repeated" | "Resolved";
+        /** @description Response of GET /api/alerts/{id}: everything an inspector needs. */
+        AlertDetailResponse: {
+            alert: components["schemas"]["AlertListItem"];
+            snapshot: components["schemas"]["AlertSnapshot"];
+            firstReading?: components["schemas"]["WeatherReadingResponse"];
+            latestReading?: components["schemas"]["WeatherReadingResponse"];
+            events: components["schemas"]["AlertEventResponse"][];
+            /** Format: int32 */
+            clearChecksToResolve: number;
+            /** Format: int64 */
+            raisedByEvaluationRunId: number;
+            resolvedByName?: string | null;
+        };
+        /** @description One timeline entry. */
+        AlertEventResponse: {
+            /** Format: int64 */
+            id: number;
+            type: components["schemas"]["AlertEventType"];
+            /** Format: date-time */
+            atUtc: string;
+            /** Format: int32 */
+            userId?: number | null;
+            actorName?: string | null;
+            fromSeverity?: components["schemas"]["AlertSeverity"];
+            toSeverity?: components["schemas"]["AlertSeverity"];
+            note?: string | null;
+            /** Format: int64 */
+            evaluationRunId?: number | null;
+        };
+        /** @enum {string} */
+        AlertEventType: "Raised" | "Escalated" | "Acknowledged" | "Resolved";
+        /** @description One alert in a list (also the header of the detail). */
+        AlertListItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            roomId: number;
+            roomCode: string;
+            roomName: string;
+            /** Format: int32 */
+            locationId: number;
+            locationName: string;
+            timeZone: string;
+            family: components["schemas"]["ConditionFamily"];
+            severity: components["schemas"]["AlertSeverity"];
+            state: components["schemas"]["AlertState"];
+            ruleCode: string;
+            summary: string;
+            /** Format: date-time */
+            raisedAtUtc: string;
+            /** Format: date-time */
+            lastSeenAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc: string;
+            /** Format: int32 */
+            occurrenceCount: number;
+            /** Format: int32 */
+            consecutiveClearChecks: number;
+            isForecast: boolean;
+            /** Format: date-time */
+            expectedAtUtc?: string | null;
+            /** Format: date-time */
+            resolvedAtUtc?: string | null;
+            resolutionReason?: components["schemas"]["ResolutionReason"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description Response of GET /api/alerts: one page plus the server's clock for the next poll. */
+        AlertListResponse: {
+            items: components["schemas"]["AlertListItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int64 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: date-time */
+            serverTimeUtc: string;
+        };
+        /** @description A rule's settings as shown on the Admin page. */
+        AlertRuleResponse: {
+            code: string;
+            name: string;
+            description: string;
+            family: components["schemas"]["ConditionFamily"];
+            source: components["schemas"]["RuleSource"];
+            severity: components["schemas"]["AlertSeverity"];
+            /** Format: double */
+            margin?: number | null;
+            /** Format: int32 */
+            lookaheadHours?: number | null;
+            hasMargin: boolean;
+            hasLookahead: boolean;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
+            updatedByName?: string | null;
+        };
+        /** @enum {string} */
+        AlertSeverity: "Warning" | "Critical";
+        /**
+         * @description "Why it fired", stored as JSON in alerts.snapshot_json when the alert is raised and never changed.
+         *     The frontend builds its "Why it fired" panel ONLY from this object.
+         */
+        AlertSnapshot: {
+            ruleCode: string;
+            family: components["schemas"]["ConditionFamily"];
+            severity: components["schemas"]["AlertSeverity"];
+            measure: string;
+            unit: string;
+            /** Format: double */
+            value?: number | null;
+            /** Format: double */
+            limit: number;
+            /** Format: double */
+            criticalLimit?: number | null;
+            comparison: string;
+            /** Format: double */
+            marginC?: number | null;
+            formula: string;
+            explanation: string;
+            readingType?: components["schemas"]["ReadingType"];
+            /** Format: date-time */
+            readingValidAtUtc?: string | null;
+            room: components["schemas"]["RoomSnapshot"];
+            /** Format: date-time */
+            evaluatedAtUtc: string;
+        };
+        /**
+         * @description Sort orders for GET /api/alerts (a fixed list, so no SQL text ever comes from the client).
+         * @enum {string}
+         */
+        AlertSort: "RaisedDesc" | "SeverityDesc";
+        /** @enum {string} */
+        AlertState: "Open" | "Acknowledged" | "Resolved";
+        /** @description Response of GET /api/alerts/summary (KPI chips and the dock badge). */
+        AlertSummaryResponse: {
+            /** Format: int32 */
+            criticalOpen: number;
+            /** Format: int32 */
+            warningOpen: number;
+            /** Format: int32 */
+            acknowledged: number;
+            byFamily: components["schemas"]["FamilyCount"][];
+            /** Format: date-time */
+            serverTimeUtc: string;
+        };
+        /** @description A room assigned to a user. */
+        AssignedRoom: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        /** @description Body for PUT /api/rooms/{id}/status. */
+        ChangeRoomStatusRequest: {
+            status: components["schemas"]["RoomStatus"];
+            /** @description Optional reason, kept on the resolved alerts' timeline. */
+            note?: string | null;
+        };
+        /** @enum {string} */
+        ConditionFamily: "Heat" | "Cold" | "Humidity" | "StaleData" | "RequirementConflict";
+        /** @description One side of a conflict: the room requirement or a product, with its full range. */
+        ConflictParty: {
+            name: string;
+            /** Format: int32 */
+            productId?: number | null;
+            /** Format: double */
+            min: number;
+            /** Format: double */
+            max: number;
+        };
         /** @description Body for POST /api/locations. */
         CreateLocationRequest: {
             /** @description City or site name, max 100 characters. Example: "Karachi". */
@@ -640,6 +2606,68 @@ export interface components {
             /** @description IANA time zone id. Example: "Asia/Karachi". */
             timeZone: string;
         };
+        /** @description Body for POST /api/rooms/{id}/requirements. A NEW row; older rows stay for history. */
+        CreateRequirementRequest: {
+            /**
+             * Format: date-time
+             * @description When it starts to apply (UTC). Empty = now. Not in the past.
+             */
+            effectiveFromUtc?: string | null;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+        };
+        /** @description Body for POST /api/rooms. Also creates the room's first requirement (effective now). */
+        CreateRoomRequest: {
+            /** Format: int32 */
+            locationId: number;
+            /** @description Unique short code, e.g. "KHI-03". */
+            code: string;
+            name: string;
+            /** Format: double */
+            storageCapacity?: number | null;
+            /** @description e.g. "pallets". Required when StorageCapacity is set. */
+            capacityUnit?: string | null;
+            /**
+             * Format: double
+             * @description How many degrees colder than outside the room can stay.
+             */
+            coolingCapacityC: number;
+            /**
+             * Format: double
+             * @description How many degrees warmer than outside the room can stay.
+             */
+            heatingCapacityC: number;
+            /**
+             * Format: double
+             * @description How many % points drier than outside the room can stay.
+             */
+            dehumidifyCapacityPct: number;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+        };
+        /** @description Body for POST /api/users. */
+        CreateUserRequest: {
+            /** @description Login name: 3-50 letters, digits, '.', '_' or '-'. */
+            username: string;
+            displayName: string;
+            role: components["schemas"]["UserRole"];
+            /** @description Temporary password (10-128 characters, at least one letter and one digit). Never returned. */
+            password: string;
+            /** @description Rooms a RoomOperator works in. Must be empty for other roles (they see every room). */
+            roomIds: number[];
+        };
         /** @description Who is logged in. Returned by login and by GET /api/auth/me. */
         CurrentUserResponse: {
             /** Format: int32 */
@@ -648,10 +2676,85 @@ export interface components {
             displayName: string;
             role: components["schemas"]["UserRole"];
         };
+        /** @description Response of GET /api/demo/status (only sent when the demo tool is enabled). */
+        DemoStatusResponse: {
+            enabled: boolean;
+        };
+        /** @description One edge of the effective range and who set it ("Room requirement" or a product's name). */
+        EffectiveBound: {
+            /** Format: double */
+            value: number;
+            source: string;
+            /** Format: int32 */
+            productId?: number | null;
+        };
+        /** @description The room's effective inside range right now (room requirement made stricter by its products). */
+        EffectiveRangeResponse: {
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            hasConflict: boolean;
+        };
+        /** @description A finished evaluation: the run row plus the alerts it changed (clear checks are not listed). */
+        EvaluationResult: {
+            run: components["schemas"]["EvaluationRunResponse"];
+            changes: components["schemas"]["AlertChange"][];
+        };
+        /** @description One rule-engine run. */
+        EvaluationRunResponse: {
+            /** Format: int64 */
+            id: number;
+            triggerType: components["schemas"]["EvaluationTrigger"];
+            /** Format: int64 */
+            fetchRunId?: number | null;
+            status: components["schemas"]["EvaluationRunStatus"];
+            /** Format: date-time */
+            startedAtUtc: string;
+            /** Format: date-time */
+            finishedAtUtc?: string | null;
+            /** Format: int32 */
+            roomsEvaluated: number;
+            /** Format: int32 */
+            alertsRaised: number;
+            /** Format: int32 */
+            alertsEscalated: number;
+            /** Format: int32 */
+            alertsRepeated: number;
+            /** Format: int32 */
+            alertsResolved: number;
+            errorSummary?: string | null;
+        };
+        /** @description One page of results plus the total, so a client can build "page 2 of 7". */
+        EvaluationRunResponsePagedResult: {
+            items: components["schemas"]["EvaluationRunResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int64 */
+            totalCount: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+        };
+        /** @enum {string} */
+        EvaluationRunStatus: "Running" | "Succeeded" | "Failed" | "Skipped";
+        /** @enum {string} */
+        EvaluationTrigger: "AfterFetch" | "Manual" | "Simulation";
+        /** @description Count per condition family (unresolved alerts). */
+        FamilyCount: {
+            family: components["schemas"]["ConditionFamily"];
+            /** Format: int32 */
+            count: number;
+        };
         /** @enum {string} */
         FetchRunStatus: "Running" | "Succeeded" | "PartialFailure" | "Failed" | "Skipped";
         /** @enum {string} */
-        FetchTriggerType: "Scheduled" | "Manual";
+        FetchTriggerType: "Scheduled" | "Manual" | "Simulated";
         /** @description Response of GET /api/locations/{id}/weather/latest. */
         LatestWeatherResponse: {
             /** Format: int32 */
@@ -706,8 +2809,357 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description A room that holds some of a product right now. */
+        ProductHolding: {
+            /** Format: int32 */
+            roomId: number;
+            roomCode: string;
+            roomName: string;
+            /** Format: double */
+            quantity: number;
+        };
+        /** @description Fields of POST and PUT /api/products (the same for both). */
+        ProductRequest: {
+            name: string;
+            /** @description Unit of measure, e.g. "kg", "litre", "box". */
+            unit: string;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            /** @description PUT only: true reactivates, false deactivates, empty = unchanged. Ignored by POST. */
+            isActive?: boolean | null;
+        };
+        /** @description A product as returned by the API, with the rooms that hold it now. */
+        ProductResponse: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            unit: string;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            isActive: boolean;
+            heldIn: components["schemas"]["ProductHolding"][];
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
+        };
         /** @enum {string} */
         ReadingType: "Observation" | "Forecast";
+        /** @description Body for POST /api/rooms/{id}/stock-movements. The time is the server's clock. */
+        RecordMovementRequest: {
+            /** Format: int32 */
+            productId: number;
+            direction: components["schemas"]["StockDirection"];
+            /**
+             * Format: double
+             * @description Always positive; Direction says whether it adds or takes away.
+             */
+            quantity: number;
+            /** @description Delivery note, order number or a short note. Optional, max 200 characters. */
+            reference?: string | null;
+        };
+        /** @description The saved movement and the product's stock in the room right after it. */
+        RecordMovementResponse: {
+            movement: components["schemas"]["StockMovementResponse"];
+            /** Format: double */
+            quantityAfter: number;
+        };
+        /** @description Two needs that cannot both be met (e.g. Milk 2..8°C and Bananas 13..15°C). */
+        RequirementConflictInfo: {
+            measure: string;
+            needsMore: components["schemas"]["ConflictParty"];
+            needsLess: components["schemas"]["ConflictParty"];
+            message: string;
+        };
+        /**
+         * @description Where a requirement row stands in time.
+         * @enum {string}
+         */
+        RequirementPeriod: "Past" | "Current" | "Upcoming";
+        /** @description One row of a room's requirement history. */
+        RequirementResponse: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            roomId: number;
+            /** Format: date-time */
+            effectiveFromUtc: string;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            period: components["schemas"]["RequirementPeriod"];
+            createdByName?: string | null;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        /** @description Body for POST /api/users/{id}/reset-password. */
+        ResetPasswordRequest: {
+            newPassword: string;
+        };
+        /** @enum {string} */
+        ResolutionReason: "Manual" | "ConditionCleared" | "ForecastDidNotOccur" | "RoomNotOperational";
+        /** @description Body of POST /api/alerts/{id}/resolve. */
+        ResolveAlertRequest: {
+            /** @description Required note (what was done), 1-500 characters. */
+            note: string;
+            /**
+             * Format: int32
+             * @description Optional: the version you saw. If the alert changed since, you get 409.
+             */
+            expectedVersion?: number | null;
+        };
+        /** @description The worst forecast hour of one family compared with the room's outside limit. */
+        RiskItem: {
+            family: components["schemas"]["ConditionFamily"];
+            measure: string;
+            unit: string;
+            /** Format: double */
+            worstValue: number;
+            /** Format: date-time */
+            worstAtUtc: string;
+            /** Format: int64 */
+            readingId: number;
+            /** Format: double */
+            limit: number;
+            /** Format: double */
+            headroom: number;
+            exceedsLimit: boolean;
+            text: string;
+        };
+        /** @description GET /api/rooms/{id}/conditions: everything the room page shows about limits, calculated by the backend. */
+        RoomConditionsResponse: {
+            /** Format: int32 */
+            roomId: number;
+            /** Format: date-time */
+            calculatedAtUtc: string;
+            requirement: components["schemas"]["RequirementResponse"];
+            minTemp: components["schemas"]["EffectiveBound"];
+            maxTemp: components["schemas"]["EffectiveBound"];
+            minHumidity: components["schemas"]["EffectiveBound"];
+            maxHumidity: components["schemas"]["EffectiveBound"];
+            stricterProducts: components["schemas"]["StockedProduct"][];
+            conflicts: components["schemas"]["RequirementConflictInfo"][];
+            /** Format: double */
+            heatLimitC: number;
+            /** Format: double */
+            coldLimitC: number;
+            /** Format: double */
+            humidityLimitPct: number;
+            heatFormula: string;
+            coldFormula: string;
+            humidityFormula: string;
+            /** Format: int32 */
+            nextRiskHours: number;
+            nextRisk: components["schemas"]["RiskItem"][];
+            weatherIsStale: boolean;
+            previewProduct?: components["schemas"]["StockedProduct"];
+        };
+        /** @description A room as returned by GET /api/rooms and GET /api/rooms/{id}. */
+        RoomResponse: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            locationId: number;
+            locationName: string;
+            timeZone: string;
+            code: string;
+            name: string;
+            status: components["schemas"]["RoomStatus"];
+            isActive: boolean;
+            /** Format: double */
+            storageCapacity?: number | null;
+            capacityUnit?: string | null;
+            /** Format: double */
+            coolingCapacityC: number;
+            /** Format: double */
+            heatingCapacityC: number;
+            /** Format: double */
+            dehumidifyCapacityPct: number;
+            effective?: components["schemas"]["EffectiveRangeResponse"];
+            /** Format: double */
+            heatLimitC?: number | null;
+            /** Format: double */
+            coldLimitC?: number | null;
+            /** Format: double */
+            humidityLimitPct?: number | null;
+            /** Format: int32 */
+            openCritical: number;
+            /** Format: int32 */
+            openWarning: number;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc?: string | null;
+        };
+        /** @description The room's limits as they were when the alert was raised. */
+        RoomSnapshot: {
+            code: string;
+            name: string;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            /** Format: double */
+            coolingCapacityC: number;
+            /** Format: double */
+            minHumidityPct?: number | null;
+            /** Format: double */
+            heatingCapacityC?: number | null;
+            /** Format: double */
+            dehumidifyCapacityPct?: number | null;
+            stricterBy?: string[] | null;
+            /** Format: int32 */
+            requirementId?: number | null;
+        };
+        /** @enum {string} */
+        RoomStatus: "Active" | "Maintenance" | "Offline";
+        /** @description Answer of a status change / deactivation: the room, and how many open alerts were resolved. */
+        RoomStatusChangeResponse: {
+            room: components["schemas"]["RoomResponse"];
+            /** Format: int32 */
+            alertsResolved: number;
+        };
+        /** @description GET /api/rooms/{id}/stock: the stock at `AsOfUtc` = SUM(In) - SUM(Out) of all movements up to then. */
+        RoomStockResponse: {
+            /** Format: int32 */
+            roomId: number;
+            /** Format: date-time */
+            asOfUtc: string;
+            items: components["schemas"]["StockItemResponse"][];
+        };
+        /** @enum {string} */
+        RuleSource: "Observation" | "Forecast" | "None";
+        /** @description Body of POST /api/demo/weather-readings. */
+        SimulateWeatherRequest: {
+            /** Format: int32 */
+            locationId: number;
+            readingType: components["schemas"]["ReadingType"];
+            /**
+             * Format: date-time
+             * @description When the weather applies (UTC). Empty = now. Must be within the last 24 h or the next 7 days.
+             */
+            validAtUtc?: string | null;
+            /**
+             * Format: double
+             * @description -60 to 60 °C.
+             */
+            temperatureC: number;
+            /**
+             * Format: double
+             * @description 0 to 100 %.
+             */
+            humidityPct: number;
+        };
+        /** @description What the simulated reading caused. */
+        SimulateWeatherResponse: {
+            /** Format: int64 */
+            fetchRunId: number;
+            /** Format: int64 */
+            readingId: number;
+            evaluation: components["schemas"]["EvaluationRunResponse"];
+            changes: components["schemas"]["AlertChange"][];
+        };
+        /** @enum {string} */
+        StockDirection: "In" | "Out";
+        /** @description One product's derived stock in a room (only products with a quantity above zero are listed). */
+        StockItemResponse: {
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            unit: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+            /** Format: date-time */
+            lastMovementAtUtc: string;
+        };
+        /** @description One movement (newest first in the list). */
+        StockMovementResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            roomId: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            unit: string;
+            direction: components["schemas"]["StockDirection"];
+            /** Format: double */
+            quantity: number;
+            reference?: string | null;
+            /** Format: date-time */
+            occurredAtUtc: string;
+            /** Format: int32 */
+            recordedByUserId: number;
+            recordedByName: string;
+        };
+        /** @description One page of results plus the total, so a client can build "page 2 of 7". */
+        StockMovementResponsePagedResult: {
+            items: components["schemas"]["StockMovementResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int64 */
+            totalCount: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+        };
+        /** @description A product that is in a room right now (quantity above zero), with the range it needs. */
+        StockedProduct: {
+            /** Format: int32 */
+            productId: number;
+            name: string;
+            /** Format: double */
+            minTempC: number;
+            /** Format: double */
+            maxTempC: number;
+            /** Format: double */
+            minHumidityPct: number;
+            /** Format: double */
+            maxHumidityPct: number;
+        };
+        /** @description Body for PUT /api/alert-rules/{code}: the editable fields only. */
+        UpdateAlertRuleRequest: {
+            severity: components["schemas"]["AlertSeverity"];
+            /**
+             * Format: double
+             * @description Required for rules that have a margin (0-30), empty for the others.
+             */
+            margin?: number | null;
+            /**
+             * Format: int32
+             * @description Required for Forecast rules (1-168 hours), empty for the others.
+             */
+            lookaheadHours?: number | null;
+            isActive: boolean;
+        };
         /** @description Body for PUT /api/locations/{id}. Replaces all editable fields. */
         UpdateLocationRequest: {
             /** @description City or site name, max 100 characters. */
@@ -726,6 +3178,43 @@ export interface components {
             longitude: number;
             /** @description IANA time zone id. */
             timeZone: string;
+            /** @description Optional: true reactivates a deactivated location, false deactivates it. Empty = unchanged. */
+            isActive?: boolean | null;
+        };
+        /** @description Body for PUT /api/rooms/{id}. The requirement is NOT here: add a new one instead (history). */
+        UpdateRoomRequest: {
+            /** Format: int32 */
+            locationId: number;
+            code: string;
+            name: string;
+            /** Format: double */
+            storageCapacity?: number | null;
+            capacityUnit?: string | null;
+            /** Format: double */
+            coolingCapacityC: number;
+            /** Format: double */
+            heatingCapacityC: number;
+            /** Format: double */
+            dehumidifyCapacityPct: number;
+        };
+        /** @description Body for PUT /api/users/{id}. */
+        UpdateUserRequest: {
+            displayName: string;
+            role: components["schemas"]["UserRole"];
+            isActive: boolean;
+            roomIds: number[];
+        };
+        /** @description A user as shown to an Administrator. The password hash is never returned. */
+        UserResponse: {
+            /** Format: int32 */
+            id: number;
+            username: string;
+            displayName: string;
+            role: components["schemas"]["UserRole"];
+            isActive: boolean;
+            assignedRooms: components["schemas"]["AssignedRoom"][];
+            /** Format: date-time */
+            createdAtUtc: string;
         };
         /** @enum {string} */
         UserRole: "RoomOperator" | "RegionalManager" | "Administrator";

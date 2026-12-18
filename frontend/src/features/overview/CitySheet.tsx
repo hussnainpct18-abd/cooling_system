@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react';
 import { lazy, Suspense } from 'react';
+import { Link } from 'react-router';
 import { Badge } from '../../components/ui/Badge';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Sheet } from '../../components/ui/Sheet';
@@ -110,6 +111,18 @@ export function CitySheet({
               <p className="text-sm text-muted">No forecast for the next 48 hours.</p>
             );
           })()}
+
+          <nav aria-label="More for this city" className="flex flex-wrap gap-3 text-sm">
+            <Link className="text-accent hover:underline" to={`/alerts?locationId=${latest.locationId}`}>
+              Alerts in this city
+            </Link>
+            <Link
+              className="text-accent hover:underline"
+              to={`/weather/readings?locationId=${latest.locationId}`}
+            >
+              Readings
+            </Link>
+          </nav>
 
           {latest.forecast.length > 0 && (
             <p className="text-xs text-muted">

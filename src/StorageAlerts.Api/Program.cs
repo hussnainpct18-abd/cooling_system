@@ -5,6 +5,7 @@ using StorageAlerts.Api.Auth;
 using StorageAlerts.Api.Health;
 using StorageAlerts.Api.Middleware;
 using StorageAlerts.Application;
+using StorageAlerts.Application.Alerts;
 using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure;
 using StorageAlerts.Infrastructure.Auth;
@@ -26,11 +27,12 @@ try
     // Reading .Value runs the [Range]/[Required] checks: a bad value (e.g. Weather:IntervalMinutes = 0)
     // stops startup here with a clear message.
     _ = app.Services.GetRequiredService<IOptions<WeatherOptions>>().Value;
+    _ = app.Services.GetRequiredService<IOptions<AlertOptions>>().Value;
     _ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value; // e.g. "Jwt:SigningKey is missing"
 
     app.Services.GetRequiredService<DatabaseMigrator>().Migrate();
 
-    // Demo users (only when Seed:DemoData = true, i.e. appsettings.Development.json). Never in Production.
+    // Demo users + rooms (only when Seed:DemoData = true, i.e. appsettings.Development.json). Never in Production.
     if (!app.Environment.IsProduction())
     {
         await using var scope = app.Services.CreateAsyncScope();

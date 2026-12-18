@@ -4,6 +4,9 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using NSubstitute;
 using StorageAlerts.Application.Auth;
 using StorageAlerts.Application.Common;
+using StorageAlerts.Application.Locations;
+using StorageAlerts.Application.Products;
+using StorageAlerts.Application.Rooms;
 using StorageAlerts.Domain.Entities;
 using StorageAlerts.Domain.Enums;
 using StorageAlerts.Infrastructure.Auth;
@@ -16,6 +19,9 @@ public class AuthTests
 {
     private static readonly AspNetPasswordHasher Hasher = new();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly ILocationRepository _locations = Substitute.For<ILocationRepository>();
+    private readonly IRoomRepository _rooms = Substitute.For<IRoomRepository>();
+    private readonly IProductRepository _products = Substitute.For<IProductRepository>();
 
     private static JwtTokenIssuer CreateIssuer() => new(Options.Create(new JwtOptions
     {
@@ -90,7 +96,9 @@ public class AuthTests
         // "admin" already exists, the other three do not.
         _users.GetByUsernameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => (string)call[0] == "admin" ? new User { Username = "admin" } : null);
-        var seeder = new DemoDataSeeder(_users, Hasher,
+        _locations.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]); // no cities -> no demo rooms
+        _products.NameExistsAsync(default!, default, default).ReturnsForAnyArgs(true); // demo products exist
+        var seeder = new DemoDataSeeder(_users, _locations, _rooms, _products, Hasher,
             Options.Create(new SeedOptions { DemoData = true, DemoPassword = "demo-password-1" }),
             NullLogger<DemoDataSeeder>.Instance);
 
@@ -107,7 +115,7 @@ public class AuthTests
     [Fact]
     public async Task DemoSeeder_Disabled_DoesNothing()
     {
-        var seeder = new DemoDataSeeder(_users, Hasher, Options.Create(new SeedOptions { DemoData = false }),
+        var seeder = new DemoDataSeeder(_users, _locations, _rooms, _products, Hasher, Options.Create(new SeedOptions { DemoData = false }),
             NullLogger<DemoDataSeeder>.Instance);
 
         Assert.Equal(0, await seeder.SeedAsync(CancellationToken.None));

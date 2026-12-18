@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using StorageAlerts.Application.Common;
 using StorageAlerts.Application.Locations;
 using StorageAlerts.Domain.Enums;
 
@@ -21,14 +22,25 @@ public class LocationsController : ApiControllerBase
         _locationService = locationService;
     }
 
-    /// <summary>Lists all active locations.</summary>
+    /// <summary>Lists all active locations. An Administrator may add <c>?includeInactive=true</c>.</summary>
+    /// <param name="includeInactive">Also list deactivated locations (Administrator only).</param>
+    /// <param name="cancellationToken">Cancelled if the client disconnects.</param>
     /// <response code="200">The list (may be empty).</response>
+    /// <response code="403">includeInactive asked by someone who is not an Administrator.</response>
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<LocationResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LocationResponse>>> GetAll(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<LocationResponse>>> GetAll([FromQuery] bool includeInactive,
+        CancellationToken cancellationToken)
     {
-        var locations = await _locationService.GetAllAsync(cancellationToken);
-        return Ok(locations);
+        if (!includeInactive)
+        {
+            return Ok(await _locationService.GetAllAsync(cancellationToken));
+        }
+
+        return CurrentActor.IsAdministrator
+            ? Ok(await _locationService.GetAllIncludingInactiveAsync(cancellationToken))
+            : ToProblem(ServiceResult.Forbidden("Only an Administrator can see deactivated locations."));
     }
 
     /// <summary>Gets one active location by id.</summary>
@@ -81,11 +93,11 @@ public class LocationsController : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
     }
 
-    /// <summary>Updates all editable fields of an active location.</summary>
+    /// <summary>Updates a location. Send <c>isActive</c> to deactivate or reactivate it.</summary>
     /// <response code="200">The updated location.</response>
     /// <response code="400">Validation failed.</response>
-    /// <response code="404">No active location has this id.</response>
-    /// <response code="409">Another location already has this name and country.</response>
+    /// <response code="404">No location has this id.</response>
+    /// <response code="409">Another location already has this name and country, or it still has active rooms.</response>
     [HttpPut("{id:int}")]
     [Authorize(Roles = nameof(UserRole.Administrator))]
     [Consumes("application/json")]
@@ -104,9 +116,11 @@ public class LocationsController : ApiControllerBase
     /// <summary>Deactivates a location (soft delete: the row stays for history/audit).</summary>
     /// <response code="204">Deactivated.</response>
     /// <response code="404">No active location has this id.</response>
+    /// <response code="409">The location still has active rooms.</response>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = nameof(UserRole.Administrator))]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)

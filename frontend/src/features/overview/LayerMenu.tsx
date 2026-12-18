@@ -3,7 +3,7 @@ import { AccentButton } from '../../components/ui/GlassButton';
 import { Menu } from '../../components/ui/Menu';
 import { LAYER_LABELS, type Layer } from './cityData';
 
-/** Chooses what the markers show. "Alerts" is disabled: the backend has no alerts yet (Part 2). */
+/** Chooses what the markers show: weather, data freshness, or the open alerts of each city's rooms. */
 export function LayerMenu({
   value,
   onChange,
@@ -43,9 +43,8 @@ export function LayerMenu({
           key: 'alerts',
           label: LAYER_LABELS.alerts,
           icon: <Bell size={16} />,
-          disabled: true,
-          hint: 'Needs backend',
-          onSelect: () => {},
+          checked: value === 'alerts',
+          onSelect: () => onChange('alerts'),
         },
       ]}
       trigger={(props) => (

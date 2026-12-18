@@ -12,6 +12,7 @@ import { GlassPanel } from '../../components/ui/GlassPanel';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { relative } from '../../lib/time';
 
+// Kept here (not in features/weather/runStatus) so the Overview does not pull in the weather chunk.
 const STATUS_TONE: Record<FetchRunStatus, BadgeTone> = {
   Running: 'neutral',
   Succeeded: 'ok',

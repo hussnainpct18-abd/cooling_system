@@ -7,8 +7,9 @@ at risk. This system keeps the list of **locations** (cities) and, on a schedule
 weather and the hourly forecast for every city from the free [Open-Meteo](https://open-meteo.com/) API
 (no API key). Every reading is stored safely (never overwritten), every fetch run is recorded, and a
 REST API shows the data, its freshness and the run history. Users sign in (JWT, three roles), and a web
-frontend (**ColdWatch**) shows every city on a 3D globe. The rule engine that will turn weather into
-**Warning/Critical alerts** for each room is designed but **not built yet** (see the feature table).
+frontend (**ColdWatch**) shows every city on a 3D globe. Each cold room has a **requirement** (temperature and
+humidity range, kept as history), holds **products** whose stock is **derived from movements**, and a rule engine
+turns weather into **Warning/Critical alerts** per room, using limits that an Administrator can edit.
 
 **What it does**
 - Manages locations (cities with coordinates and time zone) through a REST API.
@@ -18,8 +19,13 @@ frontend (**ColdWatch**) shows every city on a 3D globe. The rule engine that wi
 - Shows the latest weather per city with a "stale / fresh" verdict, and reports stale data on `/health`.
 - Returns every error in one format (ProblemDetails) with a correlation id you can find in the logs.
 - Login with JWT and three roles; only Administrators may change locations or trigger a fetch.
-- A React frontend: login, and an Overview globe with each city's day high/low, freshness, a 48 h chart
-  and the last fetch run.
+- Rooms with a requirement history, products, stock IN/OUT movements (stock can never go below zero), and
+  an "effective range": the room requirement made stricter by the products in stock.
+- A rule engine: outside limits per room (heat = effective max + cooling capacity, cold = effective min −
+  heating capacity, humidity = effective max + dehumidify capacity), product conflicts, stale data,
+  auto-resolve. Rule margins and lookahead live in the `alert_rules` table; past alerts keep their snapshot.
+- A React frontend: Overview globe, Alerts center, Weather pages, Rooms (stock, movements, requirements),
+  Master data (locations, rooms, products) and Admin (alert rules, users).
 
 ---
 
@@ -35,19 +41,42 @@ frontend (**ColdWatch**) shows every city on a 3D globe. The rule engine that wi
 | Error handling: ProblemDetails for every error, correlation id, request logging, 400/404/409/422/503/500 mapping | ✅ Done |
 | Swagger / OpenAPI documentation (with **Authorize** button, required/nullable fields exact) | ✅ Done |
 | JWT authentication with roles (Room Operator, Regional Manager, Administrator); Administrator-only location writes and manual fetch | ✅ Done |
-| Demo users seeder (development only) | ✅ Done (users only; rooms/products/stock need their tables) |
+| Demo users + demo rooms seeder (development only) | ✅ Done (products/stock need their tables) |
 | CORS for the frontend (configurable origins) | ✅ Done |
 | Frontend Part 1: login, app shell, Overview globe (temperature / humidity / freshness layers, day strip, city panel with 48 h chart, list view, 2D fallback), fetch-run strip + admin "Fetch weather now" | ✅ Done |
-| Frontend: Alerts, Rooms screens and the globe's Alerts layer | ❌ Not built — need the alerts/rooms backend |
-| Frontend: Weather history and Admin screens | ⏳ Part 2 (the API endpoints exist) |
+| Frontend Part 2: Alerts center (filters in the URL, 60 s polling with merge, Critical toasts, dock badge), alert detail with "why it fired", timeline and print view, acknowledge / resolve with optimistic update and 409 handling | ✅ Done |
+| Frontend Part 2: Weather pages (cities with 48 h chart + heat limit, readings explorer, fetch runs + detail, evaluations, demo simulator) | ✅ Done |
+| Frontend Part 3: Rooms list + room detail (effective range, outside limits with formulas, 48 h risk, stock with "as of", movement history, record IN/OUT, requirement history + add requirement, change status) | ✅ Done |
+| Frontend Part 3: Master data (locations with time zone + map preview, rooms with heat-limit preview, products with the rooms that hold them), Admin (alert rules, users), globe Alerts layer | ✅ Done |
+| Frontend Part 3: error boundaries, 403 / 404 / API-unreachable pages, axe checks, Playwright smoke tests and screenshots | ✅ Done |
 | Diagrams (component, ERD from the real database, application architecture, weather flow) | ✅ Done |
-| Storage rooms (incl. cooling capacity) | ❌ Not built |
-| Room requirements with history (temperature / humidity ranges) | ❌ Not built |
-| Products | ❌ Not built |
-| Stock movements (stock derived from movements) | ❌ Not built |
-| Rule engine (weather vs. room requirements) and alerts API (list, acknowledge, resolve, simulate) | ❌ Not built |
-| Demo data for rooms, products, stock | ❌ Not built — needs the tables above |
+| Storage rooms: CRUD, status (Active / Maintenance / Offline), cooling / heating / dehumidify capacity | ✅ Done |
+| Room requirements with history (a change is a new row; future rows are "Upcoming") | ✅ Done |
+| Products (with their own temperature / humidity needs) | ✅ Done |
+| Stock movements (stock derived from movements, "as of" any time, OUT never below zero) | ✅ Done |
+| Operator ↔ room assignments (operators see and change only their rooms) | ✅ Done |
+| Rule engine (heat, cold, humidity, stale data, product `RequirementConflict`), storm protection, auto-resolve | ✅ Done |
+| Alert rules editable by an Administrator (`alert_rules` table); past alerts keep their snapshot | ✅ Done |
+| Alerts API (list + `changedSinceUtc`, summary, detail with snapshot + timeline, acknowledge, resolve, evaluation runs) | ✅ Done |
+| User administration (create, change role, deactivate, reset password, room assignments) | ✅ Done |
+| Heatwave simulator (Administrator, development only, `Demo:Enabled`) | ✅ Done |
+| Demo data: users, rooms with requirements, 3 products, operator1 assigned to the Karachi rooms | ✅ Done |
 | Retention job for old forecast rows | 🔮 Future |
+
+---
+
+### Screenshots
+
+Made by `cd frontend && npm run screenshots` (Playwright, real data from the development database).
+
+| Desktop (1440 px) | Phone (390 px) |
+|---|---|
+| ![Overview globe](docs/screenshots/overview-desktop.png) | ![Overview on a phone](docs/screenshots/overview-phone.png) |
+| ![Alerts center](docs/screenshots/alerts-desktop.png) | ![Alerts on a phone](docs/screenshots/alerts-phone.png) |
+| ![Rooms list](docs/screenshots/rooms-desktop.png) | ![Rooms on a phone](docs/screenshots/rooms-phone.png) |
+| ![Room detail](docs/screenshots/room-detail-desktop.png) | ![Room detail on a phone](docs/screenshots/room-detail-phone.png) |
+| ![Master data: products](docs/screenshots/master-data-desktop.png) | ![Master data on a phone](docs/screenshots/master-data-phone.png) |
+| ![Admin: alert rules](docs/screenshots/admin-rules-desktop.png) | ![Admin on a phone](docs/screenshots/admin-rules-phone.png) |
 
 ---
 
@@ -138,6 +167,7 @@ StorageWeatherAlerts/
 │   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather, ErrorHandling, Auth) + TestData/
 ├── docs/
 │   ├── diagrams/                      .drawio + Mermaid .md diagrams, png/ exports
+│   ├── screenshots/                   README screenshots (npm run screenshots)
 │   └── specification.md               Design specification
 ├── docker-compose.yml                 MySQL 8.4 for local development
 ├── .env.example                       Template for the git-ignored .env file
@@ -268,8 +298,8 @@ dotnet build
 dotnet run --project src/StorageAlerts.Api
 ```
 
-On startup the API creates the tables, seeds four cities and (in Development only) the demo users. You should see
-`Database migrated successfully (6 script(s) applied).`, `Demo data: 4 user(s) created` and
+On startup the API creates the tables, seeds four cities and (in Development only) the demo users, rooms and
+products. You should see `Database migrated successfully (18 script(s) applied).`, `Demo data: 4 user(s) created` and
 `Now listening on: http://localhost:5080`.
 
 **7. Open Swagger:** <http://localhost:5080/swagger>
@@ -371,8 +401,9 @@ No Application code changes: only the registered `IWeatherProvider` differs.
 2. **DbUp** creates the tables when the **API** starts (the Worker never migrates) (`DatabaseMigrator`, called from `Program.cs`).
    It first waits for MySQL (up to 10 tries, 3 seconds apart), then runs any scripts that have not run yet.
    If a script fails, the API logs a clear error and **stops** (exit code 1) instead of running on a broken schema.
-3. **Demo data:** the four cities come from script `0002_seed_locations.sql`. A C# demo seeder (users,
-   rooms, products, stock) is **not built**, because those tables do not exist yet.
+3. **Demo data:** the four cities come from script `0002_seed_locations.sql`. The C# `DemoDataSeeder`
+   (development only) adds the demo users, five demo rooms (KHI-01, KHI-02, LHE-01, ISB-01, QTA-01) with a first
+   requirement, three products and operator1's room assignments. It never creates stock movements.
 
 ### Where the scripts live
 `src/StorageAlerts.Infrastructure/Scripts/*.sql`. They are compiled into the Infrastructure DLL
@@ -385,9 +416,22 @@ as *embedded resources* and run in **name order**:
 | `0003_create_weather_fetch_runs.sql` | One row per weather run (status, counters, error summary) |
 | `0004_create_weather_fetch_attempts.sql` | One row per location per run (success, HTTP status, duration) |
 | `0005_create_weather_readings.sql` | Append-only readings (observation + forecast), linked to their run |
+| `0006_create_users.sql` | Users with role and password hash |
+| `0007_create_rooms.sql` | Storage rooms: city, code, temperature range, max humidity, cooling capacity |
+| `0008_add_simulated_fetch_trigger.sql` | Adds `Simulated` to the fetch-run trigger types (demo simulator) |
+| `0009_create_alert_evaluation_runs.sql` | One row per rule-engine run (trigger, fetch run, counters, status) |
+| `0010_create_alerts.sql` | Alerts: severity, state, snapshot, readings, counters, `row_version`, unique `open_key` |
+| `0011_create_alert_events.sql` | Append-only alert history: Raised, Escalated, Acknowledged, Resolved |
+| `0012_add_room_status_and_capacities.sql` | Room status (Active / Maintenance / Offline), heating and dehumidify capacity, storage capacity |
+| `0013_create_room_requirements.sql` | Requirement history per room; moves the old limit columns of `rooms` into the first row and drops them |
+| `0014_create_products.sql` | Products with their temperature / humidity needs |
+| `0015_create_stock_movements.sql` | Append-only In / Out movements (stock = their sum) |
+| `0016_create_alert_rules.sql` | Editable rule table, seeded with the 10 rules |
+| `0017_create_user_room_assignments.sql` | Which rooms each Room operator works in |
+| `0018_add_room_not_operational_reason.sql` | New resolution reason `RoomNotOperational` |
 
 ### Adding a new migration
-1. Create the next number, e.g. `Scripts/0006_create_storage_rooms.sql`.
+1. Create the next number, e.g. `Scripts/0019_add_something.sql`.
 2. Write plain MySQL. Use `ENGINE=InnoDB`, `utf8mb4`, and `UTC_TIMESTAMP(6)` for time defaults.
 3. Run the API — DbUp applies only the new script.
 
@@ -510,7 +554,8 @@ run as `Failed`.
 dotnet test
 ```
 
-The tests in `tests/StorageAlerts.Tests` need no database and no internet (35 tests):
+The tests in `tests/StorageAlerts.Tests` need no database and no internet (82 tests). If `dotnet test` at the
+solution level seems to hang, run the test project directly: `dotnet test tests/StorageAlerts.Tests`.
 
 | Test class | What it proves |
 |---|---|
@@ -520,9 +565,18 @@ The tests in `tests/StorageAlerts.Tests` need no database and no internet (35 te
 | `WeatherIngestionServiceTests` | One city fails, two succeed → `PartialFailure` and the good cities are still saved; lock not acquired → `Skipped`, provider never called. |
 | `GlobalExceptionHandlerTests` | One test per mapping: validation 400, not found 404, duplicate 409, business rule 422, timeout 503 + `Retry-After`, client cancel (no body), unknown 500 (no internals in Production, stack trace only in Development, `correlationId` present). |
 | `AuthTests` | Password hashing is salted and verifies; login returns a token with the `role` claim and ~60 min expiry; unknown user, inactive user and wrong password all give the same 401 message; empty fields → validation; demo seeder is idempotent and does nothing when disabled. |
+| `AlertRulesTests` | Heat limit = effective max + cooling capacity; Critical / near-limit Warning / forecast Warning within the rule's lookahead; cold and humidity limits; a rule switched off raises nothing; a product makes the range stricter; a product conflict is raised even with stale weather; stale data leaves the others unknown. |
+| `RoomConditionsTests` | Effective range = room requirement made stricter by the products in stock; which product made each bound stricter; conflict when ranges do not overlap; outside limits from the capacities. |
+| `StockServiceTests` | OUT larger than the stock → 422; operator not assigned to the room → 403; IN to a room in Maintenance refused; zero quantity → 400; "as of" in the future → 400. |
+| `AdminServicesTests` | An Administrator cannot deactivate themselves (422); weak password refused; alert-rule edits must fit the rule's shape (no margin on a rule without one). |
+| `AlertLifecycleTests` | Raise, escalate (never down), repeat, clear check, auto-resolve after N clear checks, `ForecastDidNotOccur` for forecast-only alerts, stale = no decision. |
+| `AlertEvaluationServiceTests` | Heatwave → one Critical alert with its reading and snapshot; heatwave again → only a repeat, no second alert; back to normal → auto-resolves on the third clear check; lock held → `Skipped` run, nothing changed. |
+| `AlertServiceTests` | Resolve without a note → 400 and nothing touched; already resolved → 409; acknowledge with an old `expectedVersion` → 409; `serverTimeUtc` is 5 s before now (polling overlap). |
 | `CorrelationIdAndDatabaseErrorTests` | Correlation id reused / created / unsafe value replaced; a real "cannot connect" `MySqlException` counts as unavailable (503). |
 
-Frontend tests (36, Vitest): `cd frontend && npm test` — see [frontend/README.md](frontend/README.md#8-tests).
+Frontend tests (78, Vitest + MSW): `cd frontend && npm test`. Browser tests (Playwright, against the running app):
+`cd frontend && npm run e2e` (4 smoke tests) and `npm run e2e:a11y` (axe checks on 10 pages) — see
+[frontend/README.md](frontend/README.md#9-tests).
 
 ---
 
@@ -535,16 +589,46 @@ Without a valid token every protected endpoint answers **401**; with the wrong r
 |---|---|---|---|---|
 | POST | `/api/auth/login` | anyone | 200 — `accessToken`, `expiresAtUtc`, `user` | 400 empty fields, 401 wrong username/password |
 | GET | `/api/auth/me` | any signed-in user | 200 — id, username, displayName, role | 401 |
-| GET | `/api/locations` | any signed-in user | 200 — list of active locations | 401 |
+| GET | `/api/locations?includeInactive=` | any signed-in user (`includeInactive=true`: **Administrator**) | 200 — list of locations | 401, 403 |
 | GET | `/api/locations/{id}` | any signed-in user | 200 — one location | 401, 404 |
 | POST | `/api/locations` | **Administrator** | 201 — created, with `Location` header | 400 validation, 401, 403, 409 duplicate name+country |
-| PUT | `/api/locations/{id}` | **Administrator** | 200 — updated location | 400, 401, 403, 404, 409 |
-| DELETE | `/api/locations/{id}` | **Administrator** | 204 — soft deleted (`is_active = false`) | 401, 403, 404 |
+| PUT | `/api/locations/{id}` | **Administrator** | 200 — updated location (also `isActive`) | 400, 401, 403, 404, 409 |
+| DELETE | `/api/locations/{id}` | **Administrator** | 204 — soft deleted (`is_active = false`) | 401, 403, 404, 409 (it still has active rooms) |
 | GET | `/api/weather/readings?locationId=&type=&fromUtc=&toUtc=&page=1&pageSize=50` | any signed-in user | 200 — paged readings, newest first | 400 (pageSize > 200, fromUtc > toUtc, bad type), 401 |
 | GET | `/api/locations/{id}/weather/latest` | any signed-in user | 200 — latest observation, current forecast, freshness, local times | 401, 404 |
 | GET | `/api/weather/fetch-runs?page=&pageSize=` | any signed-in user | 200 — run history, newest first | 400, 401 |
 | GET | `/api/weather/fetch-runs/{id}` | any signed-in user | 200 — one run + per-location attempts | 401, 404 |
 | POST | `/api/weather/fetch-runs` | **Administrator** | 202 — manual run executed, body = summary | 401, 403, 409 (a run is already in progress) |
+| GET | `/api/rooms?locationId=&status=&search=&includeInactive=` | any signed-in user (operators: only their rooms) | 200 — rooms with effective range, outside limits, open alert counts | 400, 401 |
+| GET | `/api/rooms/{id}` | any signed-in user (operators: only their rooms) | 200 — one room | 401, 403, 404 |
+| POST | `/api/rooms` | **Administrator** | 201 — room created with its first requirement | 400, 401, 403, 409 |
+| PUT | `/api/rooms/{id}` | **Administrator** | 200 — updated room (name, capacities, active) | 400, 401, 403, 404, 409 |
+| PUT | `/api/rooms/{id}/status` | **Administrator** | 200 — new status + number of alerts resolved. Body `{ status, note? }` | 400, 401, 403, 404 |
+| DELETE | `/api/rooms/{id}` | **Administrator** | 204 — deactivated | 401, 403, 404, 409 (still holds stock) |
+| GET | `/api/rooms/{id}/requirements` | any signed-in user | 200 — requirement history (Past / Current / Upcoming) | 401, 403, 404 |
+| POST | `/api/rooms/{id}/requirements` | **Administrator** | 201 — new row (never overwrites). Body `{ effectiveFromUtc?, min/max temperature, min/max humidity }` | 400, 401, 403, 404, 409 (same start time) |
+| GET | `/api/rooms/{id}/conditions?withProductId=` | any signed-in user | 200 — effective range, stricter products, conflicts, outside limits, next 48 h risk; `withProductId` previews adding a product | 401, 403, 404 |
+| GET | `/api/rooms/{id}/stock?asOfUtc=` | any signed-in user | 200 — stock per product (sum of movements up to that time) | 400 (future), 401, 403, 404 |
+| GET | `/api/rooms/{id}/stock-movements?productId=&direction=&fromUtc=&toUtc=&page=&pageSize=` | any signed-in user | 200 — paged movements, newest first | 400, 401, 403, 404 |
+| POST | `/api/rooms/{id}/stock-movements` | any signed-in user (operators: only their rooms) | 201 — movement + new quantity. Body `{ productId, direction, quantity, reference? }` | 400, 401, 403, 404, 422 (OUT larger than the stock, room not Active) |
+| GET | `/api/products?includeInactive=` | any signed-in user | 200 — products with the rooms that hold them | 401, 403 |
+| GET | `/api/products/{id}` | any signed-in user | 200 — one product | 401, 404 |
+| POST / PUT / DELETE | `/api/products`, `/api/products/{id}` | **Administrator** | 201 / 200 / 204 | 400, 401, 403, 404, 409 (duplicate name; deactivate while in stock) |
+| GET | `/api/alert-rules` | **Administrator** | 200 — the rule table | 401, 403 |
+| PUT | `/api/alert-rules/{code}` | **Administrator** | 200 — updated rule (severity, margin, lookahead, active). Applies to future evaluations only | 400, 401, 403, 404 |
+| GET | `/api/users` | **Administrator** | 200 — users with role and assigned rooms | 401, 403 |
+| POST | `/api/users` | **Administrator** | 201 — created (the password is never returned) | 400, 401, 403, 409 |
+| PUT | `/api/users/{id}` | **Administrator** | 200 — display name, role, active, room assignments | 400, 401, 403, 404, 422 (deactivate yourself) |
+| POST | `/api/users/{id}/reset-password` | **Administrator** | 204 | 400, 401, 403, 404 |
+| GET | `/api/alerts?state=&severity=&family=&locationId=&roomId=&raisedFromUtc=&raisedToUtc=&search=&changedSinceUtc=&sort=RaisedDesc\|SeverityDesc&page=&pageSize=` | any signed-in user | 200 — paged alerts + `serverTimeUtc` (use it as the next `changedSinceUtc`) | 400, 401 |
+| GET | `/api/alerts/summary` | any signed-in user | 200 — open Critical / Warning, acknowledged, open per family | 401 |
+| GET | `/api/alerts/{id}` | any signed-in user | 200 — alert, snapshot, first/latest reading, events | 401, 404 |
+| POST | `/api/alerts/{id}/acknowledge` | any signed-in user | 200 — updated detail. Body `{ note?, expectedVersion? }` | 400, 401, 404, 409 (resolved, or changed since `expectedVersion`) |
+| POST | `/api/alerts/{id}/resolve` | **Regional manager, Administrator** | 200 — updated detail. Body `{ note, expectedVersion? }` | 400 (note missing), 401, 403, 404, 409 |
+| GET | `/api/alerts/evaluations?fetchRunId=&page=&pageSize=` | any signed-in user | 200 — rule-engine run history | 400, 401 |
+| POST | `/api/alerts/evaluations` | **Administrator** | 202 — run the rule engine now, body = result | 401, 403, 409 (a run is in progress) |
+| GET | `/api/demo/status` | any signed-in user | 200 `{ enabled: true }` | 404 when `Demo:Enabled` is false |
+| POST | `/api/demo/weather-readings` | **Administrator** | 200 — stores a simulated reading (source `simulation`), runs the engine, returns the changes | 400, 401, 403, 404 when disabled |
 | GET | `/health` | anyone | 200 `Healthy` or `Degraded` (JSON per check) | 503 `Unhealthy` (MySQL unreachable) |
 
 All errors use the **ProblemDetails** format (RFC 7807) and include `traceId` and `correlationId`
@@ -626,7 +710,19 @@ in plain words; Polly's built-in logs would add a stack trace per failed attempt
 
 `.env` (Docker only): `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_HOST_PORT`.
 
-There is **no `Alerts` section**: alerts are not built, so the app reads no such settings.
+**`Alerts` section** (API **and** Worker `appsettings.json`; checked at startup like `Weather`):
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `ClearChecksToResolve` | `3` | 1–50 | Clear runs in a row before an alert resolves itself. |
+
+The rule values (margins, lookahead hours, severity, on/off) are **not** in `appsettings.json` any more: they are
+rows of the `alert_rules` table (seeded by migration `0016`) and an Administrator edits them in **Admin → Alert rules**.
+A change applies to the next evaluation; every alert keeps the snapshot of the values it was raised with.
+
+**`Demo:Enabled`** (API only): `false` in `appsettings.json`, `true` in `appsettings.Development.json`.
+When false, `/api/demo/*` answers 404 and the frontend hides the Simulate tab.
+
 The Worker has no `Jwt` section: it does not sign in to anything.
 
 Error handling has no settings: the `Retry-After` value for 503 is the constant
@@ -641,10 +737,13 @@ Created on startup by `DemoDataSeeder` **only** when `Seed:DemoData` is `true` (
 
 | Username | Role | Can |
 |---|---|---|
-| `admin` | Administrator | everything, incl. location changes and "Fetch weather now" |
-| `manager` | Regional manager | read everything |
-| `operator1` | Room operator | read everything |
-| `operator2` | Room operator | read everything |
+| `admin` | Administrator | everything: master data, alert rules, users, "Fetch weather now", "Run evaluation now", the simulator |
+| `manager` | Regional manager | see every room, record stock, acknowledge and **resolve** alerts |
+| `operator1` | Room operator | sees and records stock only in **KHI-01 and KHI-02** (assigned by the seeder); acknowledges alerts |
+| `operator2` | Room operator | no rooms assigned (shows the "no rooms" case); acknowledges alerts |
+
+The seeder also creates the demo rooms with a first requirement and three products (Milk 2–8 °C, Frozen chicken
+−25 to −18 °C, Bananas 13–15 °C / 85–95 % RH). It never creates stock: record it yourself in the demo.
 
 Password for all four: **`ColdWatch-Demo-2026`** (from `Seed:DemoPassword` in `appsettings.Development.json`).
 This is a **development-only** password, committed on purpose so the team and the examiner can sign in.
@@ -652,41 +751,45 @@ It is never used in Production: there, `Seed:DemoData` is `false` and the seeder
 
 ---
 
-## 14. Demo walkthrough (about 5 minutes, what works today)
+## 14. Demo script (all three parts, about 12 minutes)
 
-Start MySQL, the API (terminal 1), the Worker (terminal 2) and the frontend (terminal 3) as in *Getting started*.
+Start MySQL, the API (terminal 1), the Worker (terminal 2) and the frontend (terminal 3) as in *Getting started*,
+then open <http://localhost:5173>.
 
-0. **Frontend** — open <http://localhost:5173>. Sign in as `operator1` with a wrong password: "Invalid username or
-   password." with a reference id. Sign in correctly: the Overview globe shows the four cities with today's high/low,
-   coloured by temperature. Switch Layers to Humidity and Data freshness, pick another day, click Karachi for the
-   48 h chart. There is no Admin item and no "Fetch weather now". Sign out and sign in as `admin`: Admin appears;
-   "Fetch weather now" → confirm → toast "Weather fetched: 4 of 4 locations".
-1. **Swagger login** — open <http://localhost:5080/swagger>, `POST /api/auth/login` as `operator1`, **Authorize** with
-   the token. `POST /api/weather/fetch-runs` → **403**. Log in as `admin` and authorize again for the next steps.
-2. **Locations** — `GET /api/locations`: Karachi, Lahore, Islamabad, Quetta. `POST /api/locations` with
-   `"countryCode": "P"` → **400** with field errors; post Karachi again → **409**.
-3. **The scheduled run** — in the Worker terminal: `Weather run N (Scheduled) started`, one line per city
-   with duration and readings stored, then `finished: Succeeded`.
-4. **Latest weather** — `GET /api/locations/1/weather/latest`: observation, forecast, `validAtLocal`
-   (+05:00) next to UTC, and `freshness.isStale = false`.
-5. **Manual run + overlap** — click **Execute** on `POST /api/weather/fetch-runs` twice quickly (or two
-   browser tabs): one **202**, the other **409** (recorded as a `Skipped` run).
-6. **Audit trail** — `GET /api/weather/fetch-runs` then `GET /api/weather/fetch-runs/{id}`: each city's
-   attempt, duration and row count. `GET /api/weather/readings?locationId=1&type=Forecast`: older forecasts
-   for the same hour are still there (append-only).
-7. **Provider down** — stop the Worker, restart it with a broken URL:
-   `Weather__BaseUrl=http://127.0.0.1:9/ Weather__RetryBaseDelaySeconds=0 dotnet run --project src/StorageAlerts.Worker`
-   (PowerShell: `$env:Weather__BaseUrl="http://127.0.0.1:9/"; $env:Weather__RetryBaseDelaySeconds="0"; dotnet run --project src/StorageAlerts.Worker`).
-   Retries are logged, the circuit **opens**, every city is recorded as failed, nothing crashes.
-8. **Health** — <http://localhost:5080/health>: `mysql` Healthy, `weather-freshness` Healthy (or Degraded
-   with the city names once data is older than `StaleAfterMinutes`).
-9. **Errors and correlation id** — call `GET /api/locations/999` with header `X-Correlation-Id: demo-1`
-   (e.g. `curl -i -H "Authorization: Bearer $TOKEN" -H "X-Correlation-Id: demo-1" http://localhost:5080/api/locations/999`): 404
-   ProblemDetails with `"correlationId": "demo-1"`, and the same id in the API's request log line.
-10. **Bad config** — `Weather__IntervalMinutes=0 dotnet run --project src/StorageAlerts.Worker` stops at
-   once with `The field IntervalMinutes must be between 5 and 1440`.
+**Part 1 — weather and the globe (3 min)**
 
-Not possible yet (not built): rooms and stock, heatwave simulation, alerts, acknowledge/resolve.
+1. Sign in as `operator1` with a wrong password: "Invalid username or password." with a reference id. Sign in correctly.
+2. The Overview globe shows the four cities with today's high/low. Switch **Layers** to Humidity, Data freshness and
+   Alerts; pick another day; click Karachi for the 48 h chart. There is no Admin item.
+3. Sign out, sign in as `admin`: **Fetch weather now** → confirm → toast "Weather fetched: 4 of 4 locations".
+4. Swagger (<http://localhost:5080/swagger>): `GET /api/locations/999` with header `X-Correlation-Id: demo-1` → 404
+   ProblemDetails with the same `correlationId`; two quick `POST /api/weather/fetch-runs` → one 202, one 409.
+
+**Part 2 — alerts (3 min)**
+
+5. As `admin`: **Weather → Simulate** → "Karachi heatwave 41°C" → Send. A Critical toast appears and the Alerts badge
+   counts up.
+6. **Alerts**: filter Critical, open the KHI-02 alert: "Why it fired" shows the reading, the effective range then and
+   the heat limit. Acknowledge as `operator1`, resolve as `manager` (a note is required), open the print view.
+
+**Part 3 — rooms, stock, master data, admin (6 min)**
+
+7. As `operator1`: **Rooms** shows only KHI-01 and KHI-02. Open KHI-01 → **Record movement** → In, Milk, 100 litre →
+   toast "Recorded 100 litre Milk in". Try an **Out** larger than the stock → refused under the field ("Stock can never
+   go below zero"); a smaller Out works. The stock table updates; pick an earlier **As of** time to see older stock.
+8. As `admin`, room KHI-02 → Record movement → In, **Bananas**: the dialog previews the conflict (13–15 °C does not
+   fit −25 to −18 °C). Cancel.
+9. KHI-01 → **Requirement history** → **Add new requirement** with a start time next week → it shows as **Upcoming**;
+   nothing is overwritten. The effective range panel still says which requirement applies now.
+10. **Change status** → Maintenance: the dialog explains that open alerts are resolved ("Room taken out of service")
+    and stock cannot be received. Set it back to Active.
+11. **Master data → Products**: each product lists the rooms that hold it; deactivating Milk while in stock → 409
+    message. **Locations**: the time zone list and map-point preview.
+12. **Admin → Alert rules**: edit "Heat near limit" margin → banner "Changes apply to future evaluations only…",
+    then **Run evaluation now**. **Users**: create a user with the password generator (the password is shown only
+    in the form); open your own user: "you cannot deactivate yourself" (the API also refuses it with 422).
+
+The same flows run automatically in the Playwright smoke tests (`cd frontend && npm run e2e`).
 
 ---
 
@@ -710,8 +813,13 @@ Not possible yet (not built): rooms and stock, heatwave simulation, alerts, ackn
 | `DateTime.Kind must not be Local when DateTimeKind setting is Utc` | Some code used `DateTime.Now`. Use `DateTime.UtcNow`. |
 | API stops with `Jwt:SigningKey ... at least 32 characters` / `The SigningKey field is required` | The JWT key is not set. Run step 5b of *Getting started*. |
 | Every request returns **401** although you logged in | Token expired (60 min) or the signing key changed. Log in again (in Swagger: **Authorize** with the new token). |
-| **403** on POST/PUT/DELETE locations or `POST /api/weather/fetch-runs` | Only `Administrator` may do that. Log in as `admin`. |
+| **403** on POST/PUT/DELETE locations, rooms, products, alert rules, users or `POST /api/weather/fetch-runs` | Only `Administrator` may do that. Log in as `admin`. |
 | Login: `Invalid username or password` with the demo accounts | The demo users are created only in Development with `Seed:DemoData=true`. Check the API log for `Demo data: ...`. The password is in *Demo accounts*. |
+| **422 "Not allowed"** when recording stock OUT | The OUT is larger than the stock in the room, or the room is not Active. The message says which. |
+| **403** on a room as `operator1` / `operator2` | Operators only see their assigned rooms. An Administrator assigns rooms in **Admin → Users**. |
+| **409** when deactivating a product, room or location | It is still in use (stock in a room, active rooms in a location). Move the stock out first. |
+| An alert still shows the old margin after editing a rule | Expected: alerts keep the values they were raised with. New evaluations use the new values. |
+| `npm run e2e` fails at once with "browser not found" | Playwright uses the installed Google Chrome (`channel: 'chrome'`). Install Chrome, or run `npx playwright install chromium` and remove `channel` from `playwright.config.ts`. |
 | Frontend problems (blank globe, CORS, port 5173 busy) | See [frontend/README.md](frontend/README.md#11-troubleshooting). |
 | `You must install or update .NET to run this application ... Microsoft.NETCore.App 10.0` or `NETSDK1045: The current .NET SDK does not support targeting .NET 10.0` | Install the .NET 10 SDK (see Prerequisites). |
 
@@ -728,7 +836,23 @@ Not possible yet (not built): rooms and stock, heatwave simulation, alerts, ackn
 
 ---
 
-## 17. Team
+## 17. Submission checklist
+
+- [ ] `dotnet build` with 0 warnings, `dotnet test tests/StorageAlerts.Tests` green (82).
+- [ ] `cd frontend && npm run lint && npm test && npm run build` green (78 tests).
+- [ ] API + Worker + `npm run dev` running: `npm run e2e` (4 smoke tests) and `npm run e2e:a11y` (10 pages) green.
+- [ ] Diagrams opened in draw.io and exported again to `docs/diagrams/png/` (component, application
+      architecture, ERD changed in Part 3).
+- [ ] Screenshots up to date (`npm run screenshots`).
+- [ ] `CONTRIBUTIONS.md` filled in (names, roll numbers, areas) and checked against `git shortlog -sne`.
+- [ ] Team table below filled in.
+- [ ] No secrets committed: `git grep -n "SigningKey\|Password=" -- ':!*.md'` shows only placeholders and the
+      development demo password; `.env` is not in Git.
+- [ ] Fresh clone tested once on another machine (Getting started, steps 1–9).
+
+---
+
+## 18. Team
 
 | Member | Roll No |
 |---|---|

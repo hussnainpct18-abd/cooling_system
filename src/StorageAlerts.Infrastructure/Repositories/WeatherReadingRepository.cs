@@ -29,6 +29,20 @@ public sealed class WeatherReadingRepository : IWeatherReadingRepository
             (@LocationId, @FetchRunId, @ReadingType, @ValidAtUtc, @FetchedAtUtc, @TemperatureC, @HumidityPct, @Source);
         """;
 
+    // Plain INSERT (not IGNORE): the demo tool needs the new id, and fetched_at_utc = now is always new.
+    private const string InsertOneSql = """
+        INSERT INTO weather_readings
+            (location_id, fetch_run_id, reading_type, valid_at_utc, fetched_at_utc, temperature_c, humidity_pct, source)
+        VALUES
+            (@LocationId, @FetchRunId, @ReadingType, @ValidAtUtc, @FetchedAtUtc, @TemperatureC, @HumidityPct, @Source);
+        SELECT LAST_INSERT_ID();
+        """;
+
+    private const string ByIdSql = SelectColumns + """
+
+        WHERE id = @Id;
+        """;
+
     // "@X IS NULL OR ..." makes every filter optional with ONE fixed, parameterised SQL text.
     private const string SearchWhere = """
 
@@ -99,6 +113,29 @@ public sealed class WeatherReadingRepository : IWeatherReadingRepository
         // All or nothing: if anything above threw, the transaction is rolled back on dispose.
         await transaction.CommitAsync(ct);
         return inserted;
+    }
+
+    public async Task<long> AddReadingAsync(WeatherReading reading, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.CreateConnectionAsync(ct);
+        return await connection.ExecuteScalarAsync<long>(new CommandDefinition(InsertOneSql, new
+        {
+            reading.LocationId,
+            reading.FetchRunId,
+            ReadingType = reading.ReadingType.ToString(),
+            reading.ValidAtUtc,
+            reading.FetchedAtUtc,
+            reading.TemperatureC,
+            reading.HumidityPct,
+            reading.Source
+        }, cancellationToken: ct));
+    }
+
+    public async Task<WeatherReading?> GetByIdAsync(long id, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.CreateConnectionAsync(ct);
+        return await connection.QuerySingleOrDefaultAsync<WeatherReading>(
+            new CommandDefinition(ByIdSql, new { Id = id }, cancellationToken: ct));
     }
 
     public async Task<PagedResult<WeatherReading>> SearchAsync(WeatherReadingQuery query, CancellationToken ct)

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.IdentityModel.JsonWebTokens;
 using StorageAlerts.Api.ErrorHandling;
 using StorageAlerts.Application.Common;
+using StorageAlerts.Domain.Enums;
+using StorageAlerts.Infrastructure.Auth;
 
 namespace StorageAlerts.Api.Controllers;
 
@@ -14,6 +17,16 @@ namespace StorageAlerts.Api.Controllers;
 [Produces("application/json")]
 public abstract class ApiControllerBase : ControllerBase
 {
+    /// <summary>The logged-in user's id, from the token's "sub" claim (the fallback policy guarantees a token).</summary>
+    protected int CurrentUserId => int.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value);
+
+    /// <summary>
+    /// The logged-in user (id + role from the token). Services use it for checks that depend on WHO asks,
+    /// e.g. an operator may only see the rooms assigned to them.
+    /// </summary>
+    protected Actor CurrentActor => new(CurrentUserId,
+        Enum.Parse<UserRole>(User.FindFirst(JwtTokenIssuer.RoleClaim)!.Value));
+
     protected ActionResult ToProblem(ServiceResult result)
     {
         switch (result.Status)
@@ -37,8 +50,16 @@ public abstract class ApiControllerBase : ControllerBase
             case ResultStatus.Unauthorized:
                 return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized", detail: result.Error);
 
+            case ResultStatus.Forbidden:
+                return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: result.Error);
+
             case ResultStatus.Conflict:
                 return Problem(statusCode: StatusCodes.Status409Conflict, title: "Conflict", detail: result.Error);
+
+            case ResultStatus.BusinessRuleViolated:
+                // 422: the request is well-formed, but a business rule refuses it (e.g. stock would go below zero).
+                return Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Not allowed",
+                    detail: result.Error);
 
             default:
                 throw new InvalidOperationException($"ToProblem called with status {result.Status}.");

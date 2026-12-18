@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using StorageAlerts.Application.Alerts;
 using StorageAlerts.Application.Locations;
 using StorageAlerts.Domain.Entities;
 using StorageAlerts.Domain.Enums;
@@ -30,6 +31,7 @@ public sealed class WeatherIngestionService : IWeatherIngestionService
     private readonly IWeatherReadingRepository _readings;
     private readonly IWeatherFetchRunRepository _runs;
     private readonly IDistributedLock _distributedLock;
+    private readonly IAlertEvaluationService _evaluation;
     private readonly WeatherOptions _options;
     private readonly ILogger<WeatherIngestionService> _logger;
 
@@ -39,6 +41,7 @@ public sealed class WeatherIngestionService : IWeatherIngestionService
         IWeatherReadingRepository readings,
         IWeatherFetchRunRepository runs,
         IDistributedLock distributedLock,
+        IAlertEvaluationService evaluation,
         IOptions<WeatherOptions> options,
         ILogger<WeatherIngestionService> logger)
     {
@@ -47,6 +50,7 @@ public sealed class WeatherIngestionService : IWeatherIngestionService
         _readings = readings;
         _runs = runs;
         _distributedLock = distributedLock;
+        _evaluation = evaluation;
         _options = options.Value;
         _logger = logger;
     }
@@ -98,9 +102,16 @@ public sealed class WeatherIngestionService : IWeatherIngestionService
 
         await FinishRunAsync(run);
 
-        // 7. TODO(rule-engine): evaluate rules for fresh readings here.
-        //    When run.ReadingsStored > 0, call e.g. IAlertRuleEngine.EvaluateAsync(run.Id, ct) so that
-        //    every new alert can store the weather_reading_id that caused it.
+        // 7. Run the rule engine on the new data. Also after a FAILED run: stale data must raise StaleData.
+        //    An evaluation problem is logged but never turns a good weather run into a failed one.
+        try
+        {
+            await _evaluation.EvaluateAsync(EvaluationTrigger.AfterFetch, run.Id, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Weather run {RunId}: the alert evaluation after it failed.", run.Id);
+        }
 
         return ToSummary(run);
     }

@@ -1,6 +1,7 @@
 import { Crosshair, List, MapPinOff } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useLocations } from '../../api/queries/locations';
+import { useRooms } from '../../api/queries/rooms';
 import { useLatestWeatherForLocations } from '../../api/queries/weather';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -16,7 +17,7 @@ import { CityList } from './CityList';
 import { CitySheet } from './CitySheet';
 import { DayStrip } from './DayStrip';
 import { FetchRunStrip } from './FetchRunStrip';
-import { KpiChips } from './KpiChips';
+import { AlertKpiChips, KpiChips } from './KpiChips';
 import { LayerMenu } from './LayerMenu';
 import { OverviewLegend } from './OverviewLegend';
 import type { GlobeHandle } from './GlobeView';
@@ -44,9 +45,15 @@ export function OverviewPage() {
   const reducedMotion = useReducedMotion();
   const use3D = !prefs.force2D && hasWebGL();
 
+  const rooms = useRooms();
   const cities: CityState[] = activeLocations.map((location, i) => {
     const q = weatherQueries[i];
+    const cityRooms = rooms.data?.filter((r) => r.locationId === location.id);
     return {
+      alerts: cityRooms && {
+        critical: cityRooms.reduce((sum, r) => sum + r.openCritical, 0),
+        warning: cityRooms.reduce((sum, r) => sum + r.openWarning, 0),
+      },
       location,
       latest: q?.data,
       isPending: q?.isPending ?? true,
@@ -119,6 +126,7 @@ export function OverviewPage() {
             total={activeLocations.length}
             loading={locations.isPending || weatherLoading}
           />
+          <AlertKpiChips />
           <FetchRunStrip />
         </div>
       </div>
@@ -183,7 +191,7 @@ export function OverviewPage() {
         <div className="absolute inset-0 flex items-center justify-center p-4">
           <GlassPanel strong className="max-w-md">
             <EmptyState icon={<MapPinOff size={28} />} title="No active locations">
-              An Administrator can add one with POST /api/locations (Swagger). The worker then fetches its
+              An Administrator can add one under Master data &gt; Locations. The worker then fetches its
               weather on the next run.
             </EmptyState>
           </GlassPanel>

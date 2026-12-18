@@ -7,6 +7,8 @@ export interface DockItem {
   label: string;
   icon: ReactNode;
   end?: boolean;
+  /** Small count bubble (e.g. open Critical alerts); its meaning is spelled out for screen readers. */
+  badge?: { count: number; label: string };
 }
 
 /**
@@ -36,8 +38,16 @@ export function Dock({ items }: { items: DockItem[] }) {
             )
           }
         >
-          <span aria-hidden="true">{item.icon}</span>
+          <span aria-hidden="true" className="relative">
+            {item.icon}
+            {item.badge && item.badge.count > 0 && (
+              <span className="num absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-critical px-1 text-center text-[10px] font-bold leading-[18px] text-white">
+                {item.badge.count > 99 ? '99+' : item.badge.count}
+              </span>
+            )}
+          </span>
           <span>{item.label}</span>
+          {item.badge && item.badge.count > 0 && <span className="sr-only">({item.badge.label})</span>}
         </NavLink>
       ))}
     </nav>

@@ -3,6 +3,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,13 +15,16 @@ import { formatLocal } from '../../lib/time';
 /**
  * Next 48 h: temperature as a filled area (left axis, °C) and humidity as a line (right axis, %).
  * Times on the axis are the city's local time. A table version follows for screen readers.
+ * `heatLimitC` (optional) draws the lowest room heat limit of the city as a dashed line.
  */
 export default function ForecastChart({
   readings,
   timeZone,
+  heatLimitC,
 }: {
   readings: WeatherReading[];
   timeZone: string;
+  heatLimitC?: number;
 }) {
   const data = readings.map((r) => ({
     t: new Date(r.validAtUtc).getTime(),
@@ -43,7 +47,11 @@ export default function ForecastChart({
       </figcaption>
       <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: -18 }}>
+          <ComposedChart
+            accessibilityLayer={false}
+            data={data}
+            margin={{ top: 8, right: 0, bottom: 0, left: -18 }}
+          >
             <defs>
               <linearGradient id="tempFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#F97316" stopOpacity={0.45} />
@@ -93,6 +101,21 @@ export default function ForecastChart({
                   : [`${Math.round(Number(value))}%`, 'Humidity']
               }
             />
+            {heatLimitC !== undefined && (
+              <ReferenceLine
+                yAxisId="temp"
+                y={heatLimitC}
+                stroke="#FF5A4E"
+                strokeDasharray="6 4"
+                ifOverflow="extendDomain"
+                label={{
+                  value: `Room heat limit ${heatLimitC}°`,
+                  fill: '#FF5A4E',
+                  fontSize: 11,
+                  position: 'insideTopLeft',
+                }}
+              />
+            )}
             <Area
               yAxisId="temp"
               type="monotone"
@@ -114,6 +137,11 @@ export default function ForecastChart({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {heatLimitC !== undefined && (
+        <p className="mt-1 text-xs text-muted">
+          Dashed line: the lowest heat limit of this city&apos;s rooms ({heatLimitC} °C outside).
+        </p>
+      )}
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-muted">Show as table</summary>
         <table className="num mt-2 w-full text-left">

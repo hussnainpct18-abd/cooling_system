@@ -6,12 +6,12 @@ namespace StorageAlerts.Domain.Enums;
 /// </summary>
 public enum UserRole
 {
-    /// <summary>Looks after rooms; may read data (later: acknowledge alerts).</summary>
+    /// <summary>Looks after rooms; may read data and acknowledge alerts.</summary>
     RoomOperator,
 
-    /// <summary>Responsible for a region (later: resolves alerts).</summary>
+    /// <summary>Responsible for a region; may also resolve alerts.</summary>
     RegionalManager,
 
-    /// <summary>Manages master data and settings, may trigger weather runs.</summary>
+    /// <summary>Manages master data and settings; may resolve alerts, trigger weather and evaluation runs, use the demo tool.</summary>
     Administrator
 }

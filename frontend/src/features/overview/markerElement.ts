@@ -8,11 +8,17 @@ import type { MarkerModel } from './cityData';
 export const MARKER_CLASSES =
   'glass-strong pointer-events-auto flex min-h-9 whitespace-nowrap -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-semibold text-text';
 
+/** "Karachi 31° / 18°. Karachi: high 31°, low 18° on today." */
+export function markerLabel(marker: MarkerModel): string {
+  return `${marker.name} ${marker.value}. ${marker.ariaLabel}`;
+}
+
 export function createMarkerElement(marker: MarkerModel, onSelect: (id: number) => void): HTMLElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = MARKER_CLASSES + (marker.stale ? ' marker-stale' : '');
-  button.setAttribute('aria-label', marker.ariaLabel);
+  // Starts with the visible text (name + value), so speech users can say what they see (WCAG 2.5.3).
+  button.setAttribute('aria-label', markerLabel(marker));
   // globe.gl turns pointer events off on its overlay; markers must opt back in.
   button.style.pointerEvents = 'auto';
   button.addEventListener('click', (event) => {
@@ -35,6 +41,7 @@ export function createMarkerElement(marker: MarkerModel, onSelect: (id: number) 
   value.className = 'num';
   value.textContent = marker.value;
 
-  button.append(dot, name, value);
+  // The space keeps the visible text ("Karachi 41° / 20°") inside the accessible name.
+  button.append(dot, name, ' ', value);
   return button;
 }

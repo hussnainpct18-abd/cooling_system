@@ -14,7 +14,9 @@ public enum ReadingType
 public enum FetchTriggerType
 {
     Scheduled,
-    Manual
+    Manual,
+    /// <summary>A reading entered with the demo tool (POST /api/demo/weather-readings).</summary>
+    Simulated
 }
 
 /// <summary>Outcome of a weather fetch run.</summary>

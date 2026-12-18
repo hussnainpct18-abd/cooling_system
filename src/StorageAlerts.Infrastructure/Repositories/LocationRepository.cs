@@ -27,6 +27,13 @@ public sealed class LocationRepository : ILocationRepository
         ORDER BY name;
         """;
 
+    private const string GetAllIncludingInactiveSql = SelectColumns + " ORDER BY name;";
+
+    private const string GetByIdIncludingInactiveSql = SelectColumns + " WHERE id = @Id;";
+
+    private const string CountActiveRoomsSql =
+        "SELECT COUNT(*) FROM rooms WHERE location_id = @Id AND is_active = TRUE;";
+
     private const string GetByIdSql = SelectColumns + """
 
         WHERE id = @Id AND is_active = TRUE;
@@ -47,8 +54,9 @@ public sealed class LocationRepository : ILocationRepository
             latitude = @Latitude,
             longitude = @Longitude,
             time_zone = @TimeZone,
+            is_active = @IsActive,
             updated_at_utc = @UpdatedAtUtc
-        WHERE id = @Id AND is_active = TRUE;
+        WHERE id = @Id;
         """;
 
     private const string SoftDeleteSql = """
@@ -88,6 +96,28 @@ public sealed class LocationRepository : ILocationRepository
         await using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
         return await connection.QuerySingleOrDefaultAsync<Location>(
             new CommandDefinition(GetByIdSql, new { Id = id }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<Location>> GetAllIncludingInactiveAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<Location>(
+            new CommandDefinition(GetAllIncludingInactiveSql, cancellationToken: cancellationToken));
+        return rows.ToList();
+    }
+
+    public async Task<Location?> GetByIdIncludingInactiveAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<Location>(
+            new CommandDefinition(GetByIdIncludingInactiveSql, new { Id = id }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<int> CountActiveRoomsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.CreateConnectionAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(CountActiveRoomsSql, new { Id = id }, cancellationToken: cancellationToken));
     }
 
     public async Task<int> CreateAsync(Location location, CancellationToken cancellationToken = default)

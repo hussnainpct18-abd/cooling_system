@@ -12,6 +12,12 @@ public interface IWeatherReadingRepository
     /// </summary>
     Task<int> AddReadingsAsync(IReadOnlyList<WeatherReading> readings, CancellationToken ct);
 
+    /// <summary>Inserts ONE reading (the demo tool) and returns its id.</summary>
+    Task<long> AddReadingAsync(WeatherReading reading, CancellationToken ct);
+
+    /// <summary>One reading, or null (alerts point at readings by id).</summary>
+    Task<WeatherReading?> GetByIdAsync(long id, CancellationToken ct);
+
     /// <summary>Filtered, paged list, newest valid_at first.</summary>
     Task<PagedResult<WeatherReading>> SearchAsync(WeatherReadingQuery query, CancellationToken ct);
 
