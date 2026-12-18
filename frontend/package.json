@@ -14,7 +14,10 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "gen:api": "openapi-typescript http://localhost:5080/swagger/v1/swagger.json -o src/api/generated/schema.ts"
+    "gen:api": "openapi-typescript http://localhost:5080/swagger/v1/swagger.json -o src/api/generated/schema.ts",
+    "e2e": "playwright test --project=smoke",
+    "e2e:a11y": "playwright test --project=a11y",
+    "screenshots": "playwright test --project=screenshots"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
@@ -31,7 +34,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -47,6 +52,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "msw": "^2.15.0",
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",

@@ -1,20 +1,17 @@
 # Application architecture (layers and main classes)
 
 Arrows point in the **dependency direction** ("uses / knows about"). Interfaces live in Application;
-Infrastructure implements them (`<|..` = implements). Domain depends on nothing.
-Rule-engine classes are **not built**; the dashed box shows where they will go.
+Infrastructure implements them (dashed arrow = implements). Domain depends on nothing.
+To keep the picture readable, one box stands for a group of classes of the same kind.
 
 Editable picture: [`application-architecture.drawio`](application-architecture.drawio) · PNG: [`png/application-architecture.png`](png/application-architecture.png)
 
 ```mermaid
 flowchart TB
     subgraph Api["StorageAlerts.Api"]
-        LC["LocationsController"]
-        WC["WeatherController"]
-        ACB["ApiControllerBase<br/>ServiceResult → ProblemDetails"]
-        GEH["GlobalExceptionHandler"]
-        CID["CorrelationIdMiddleware<br/>RequestLoggingMiddleware"]
-        PDS["ProblemDetailsSetup"]
+        CTRL["Controllers: Auth, Locations, Weather,<br/>Rooms, Products, Alerts, AlertRules, Users, Demo"]
+        ACB["ApiControllerBase<br/>ServiceResult → ProblemDetails, CurrentActor"]
+        MWS["GlobalExceptionHandler, CorrelationIdMiddleware,<br/>RequestLoggingMiddleware, ProblemDetailsSetup"]
     end
 
     subgraph Worker["StorageAlerts.Worker"]
@@ -22,63 +19,52 @@ flowchart TB
     end
 
     subgraph App["StorageAlerts.Application"]
-        ILS(["ILocationService"]) --- LS["LocationService"]
-        IWQ(["IWeatherQueryService"]) --- WQS["WeatherQueryService"]
-        IWI(["IWeatherIngestionService"]) --- WIS["WeatherIngestionService"]
-        ILR(["ILocationRepository"])
-        IWR(["IWeatherReadingRepository"])
-        IFR(["IWeatherFetchRunRepository"])
-        IWP(["IWeatherProvider"])
-        IDL(["IDistributedLock"])
-        VAL["FluentValidation validators<br/>ServiceResult, WeatherOptions"]
-        RE["Rule engine (NOT BUILT)<br/>IAlertRule strategies + AlertDecider"]
+        ISVC(["IRoomService, IStockService, IProductService,<br/>IAlertService, IAlertRuleService, IUserService,<br/>ILocationService, IWeatherQueryService, IAuthService"])
+        SVC["RoomService, StockService, ProductService,<br/>AlertService, AlertRuleService, UserService,<br/>LocationService, WeatherQueryService, AuthService"]
+        WIS["WeatherIngestionService"]
+        AES["AlertEvaluationService"]
+        PURE["Pure logic (no I/O):<br/>RoomConditions (effective range, limits),<br/>AlertRules, AlertLifecycle, RoomAccess"]
+        IREPO(["Repository interfaces:<br/>ILocation-, IRoom-, IRoomRequirement-, IProduct-,<br/>IStock-, IAlert-, IAlertRule-, IUser-, IWeather...Repository"])
+        IEXT(["IWeatherProvider, IDistributedLock,<br/>IPasswordHasher, IAccessTokenIssuer"])
+        VAL["FluentValidation validators,<br/>ServiceResult, Actor, options"]
     end
 
     subgraph Dom["StorageAlerts.Domain"]
-        ENT["Location, WeatherReading,<br/>WeatherFetchRun, WeatherFetchAttempt<br/>enums: ReadingType, FetchRunStatus, AlertSeverity"]
+        ENT["Entities: Location, Room, RoomRequirement, Product,<br/>StockMovement, Alert, AlertRule, User, WeatherReading, ...<br/>enums: RoomStatus, StockDirection, UserRole, ..."]
     end
 
     subgraph Infra["StorageAlerts.Infrastructure"]
-        LR["LocationRepository (Dapper)"]
-        WRR["WeatherReadingRepository (Dapper)"]
-        WFR["WeatherFetchRunRepository (Dapper)"]
-        OMP["OpenMeteoWeatherProvider<br/>+ OpenMeteoParser + Polly pipeline"]
-        FWP["FakeWeatherProvider"]
+        REPO["Dapper repositories (11)"]
+        OMP["OpenMeteoWeatherProvider + Polly,<br/>FakeWeatherProvider"]
         MDL["MySqlDistributedLock"]
-        DBM["DatabaseMigrator (DbUp)<br/>DbConnectionFactory, DatabaseErrors"]
-        HCK["MySqlHealthCheck<br/>WeatherFreshnessHealthCheck"]
+        AUTH["JwtTokenIssuer, AspNetPasswordHasher"]
+        DBM["DatabaseMigrator (DbUp), DemoDataSeeder,<br/>DbConnectionFactory, health checks"]
     end
 
-    LC --> ILS
-    WC --> IWQ
-    WC --> IWI
-    LC --> ACB
-    WC --> ACB
-    WFW --> IWI
-    LS --> ILR
-    WQS --> IWR
-    WQS --> IFR
-    WQS --> ILR
-    WIS --> ILR
-    WIS --> IWR
-    WIS --> IFR
-    WIS --> IWP
-    WIS --> IDL
-    WIS -. "TODO(rule-engine)" .-> RE
+    CTRL --> ACB
+    CTRL --> ISVC
+    CTRL --> AES
+    CTRL --> WIS
+    WFW --> WIS
+    SVC -. implements .-> ISVC
+    SVC --> PURE
+    SVC --> IREPO
+    WIS --> IREPO
+    WIS --> IEXT
+    WIS -- "after every fetch" --> AES
+    AES --> PURE
+    AES --> IREPO
+    AES --> IEXT
     App --> Dom
 
-    LR -. implements .-> ILR
-    WRR -. implements .-> IWR
-    WFR -. implements .-> IFR
-    OMP -. implements .-> IWP
-    FWP -. implements .-> IWP
-    MDL -. implements .-> IDL
+    REPO -. implements .-> IREPO
+    OMP -. implements .-> IEXT
+    MDL -. implements .-> IEXT
+    AUTH -. implements .-> IEXT
     Infra --> App
 
     classDef iface fill:#e8f0fe,stroke:#4a6fd1;
-    classDef planned stroke-dasharray: 5 5,fill:#f5f5f5,color:#666;
-    class ILS,IWQ,IWI,ILR,IWR,IFR,IWP,IDL iface;
-    class RE planned;
+    class ISVC,IREPO,IEXT iface;
 ```
 
 **The dependency rule in one line:** `Controller → IService → IRepository ← DapperRepository`.

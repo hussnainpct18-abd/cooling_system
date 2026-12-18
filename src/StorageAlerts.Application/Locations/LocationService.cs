@@ -33,6 +33,13 @@ public class LocationService : ILocationService
         return locations.Select(ToResponse).ToList();
     }
 
+    public async Task<IReadOnlyList<LocationResponse>> GetAllIncludingInactiveAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var locations = await _repository.GetAllIncludingInactiveAsync(cancellationToken);
+        return locations.Select(ToResponse).ToList();
+    }
+
     public async Task<ServiceResult<LocationResponse>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         var location = await _repository.GetByIdAsync(id, cancellationToken);
@@ -93,12 +100,20 @@ public class LocationService : ILocationService
             return ServiceResult<LocationResponse>.Invalid(ToErrorDictionary(validation));
         }
 
-        var location = await _repository.GetByIdAsync(id, cancellationToken);
+        // Deactivated locations can be edited too (that is how they are reactivated: IsActive = true).
+        var location = await _repository.GetByIdIncludingInactiveAsync(id, cancellationToken);
         if (location is null)
         {
             return ServiceResult<LocationResponse>.NotFound(NotFoundMessage(id));
         }
 
+        if (request.IsActive == false && location.IsActive
+            && await _repository.CountActiveRoomsAsync(id, cancellationToken) > 0)
+        {
+            return ServiceResult<LocationResponse>.Conflict(HasRoomsMessage(location));
+        }
+
+        location.IsActive = request.IsActive ?? location.IsActive;
         location.Name = request.Name.Trim();
         location.CountryCode = request.CountryCode.Trim().ToUpperInvariant();
         location.Latitude = request.Latitude;
@@ -131,6 +146,13 @@ public class LocationService : ILocationService
 
     public async Task<ServiceResult> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
+        // A location with rooms in use cannot disappear: its rooms would lose their weather.
+        var location = await _repository.GetByIdAsync(id, cancellationToken);
+        if (location is not null && await _repository.CountActiveRoomsAsync(id, cancellationToken) > 0)
+        {
+            return ServiceResult.Conflict(HasRoomsMessage(location));
+        }
+
         var deleted = await _repository.DeleteAsync(id, DateTime.UtcNow, cancellationToken);
 
         return deleted
@@ -148,6 +170,9 @@ public class LocationService : ILocationService
         validation.Errors
             .GroupBy(e => e.PropertyName)
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
+
+    private static string HasRoomsMessage(Location l) =>
+        $"{l.Name} still has rooms. Deactivate or move its rooms first.";
 
     private static string NotFoundMessage(int id) => $"Location with id {id} was not found.";
 

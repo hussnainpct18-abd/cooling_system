@@ -48,13 +48,17 @@ export function UserMenu() {
         <button
           type="button"
           {...props}
-          aria-label={`User menu for ${user.displayName}`}
           className="glass flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-selected text-sm font-bold text-on-selected">
+          {/* Accessible name "User menu for <name>": it contains the visible name (WCAG 2.5.3). */}
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-selected text-sm font-bold text-on-selected"
+          >
             {initials}
           </span>
-          <span className="hidden text-sm font-semibold md:inline">{user.displayName}</span>
+          <span className="sr-only">User menu for</span>
+          <span className="sr-only text-sm font-semibold md:not-sr-only">{user.displayName}</span>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
       )}

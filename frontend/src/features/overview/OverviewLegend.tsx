@@ -15,6 +15,24 @@ export function OverviewLegend({ layer, staleAfterMinutes }: { layer: Layer; sta
     <GlassPanel className="flex w-72 flex-col gap-4 p-4">
       {layer === 'humidity' ? (
         <GradientLegend title="Humidity · day max" stops={HUMIDITY_STOPS} unit="%" />
+      ) : layer === 'alerts' ? (
+        <KeyLegend
+          title="Open alerts in the city's rooms"
+          items={[
+            {
+              swatch: <span className="h-3 w-3 rounded-full bg-critical" aria-hidden="true" />,
+              label: 'At least one Critical',
+            },
+            {
+              swatch: <span className="h-3 w-3 rounded-full bg-warning" aria-hidden="true" />,
+              label: 'Warnings only',
+            },
+            {
+              swatch: <span className="h-3 w-3 rounded-full bg-ok" aria-hidden="true" />,
+              label: 'No open alerts',
+            },
+          ]}
+        />
       ) : layer === 'freshness' ? (
         <KeyLegend
           title="Data freshness"

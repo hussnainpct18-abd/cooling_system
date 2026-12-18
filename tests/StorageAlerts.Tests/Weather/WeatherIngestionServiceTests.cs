@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using StorageAlerts.Application.Alerts;
 using StorageAlerts.Application.Locations;
 using StorageAlerts.Application.Weather;
 using StorageAlerts.Domain.Entities;
@@ -16,13 +17,14 @@ public class WeatherIngestionServiceTests
     private readonly IWeatherReadingRepository _readings = Substitute.For<IWeatherReadingRepository>();
     private readonly IWeatherFetchRunRepository _runs = Substitute.For<IWeatherFetchRunRepository>();
     private readonly IDistributedLock _lock = Substitute.For<IDistributedLock>();
+    private readonly IAlertEvaluationService _evaluation = Substitute.For<IAlertEvaluationService>();
 
     private static readonly Location Karachi = new() { Id = 1, Name = "Karachi", Latitude = 24.86m, Longitude = 67.00m };
     private static readonly Location Lahore = new() { Id = 2, Name = "Lahore", Latitude = 31.55m, Longitude = 74.34m };
     private static readonly Location Quetta = new() { Id = 4, Name = "Quetta", Latitude = 30.18m, Longitude = 66.98m };
 
     private WeatherIngestionService CreateService() => new(
-        _locations, _provider, _readings, _runs, _lock,
+        _locations, _provider, _readings, _runs, _lock, _evaluation,
         Options.Create(new WeatherOptions { MaxParallelLocations = 2 }),
         NullLogger<WeatherIngestionService>.Instance);
 
@@ -77,6 +79,9 @@ public class WeatherIngestionServiceTests
         await _runs.Received(1).CompleteRunAsync(
             Arg.Is<WeatherFetchRun>(r => r.Status == FetchRunStatus.PartialFailure && r.FinishedAtUtc != null),
             Arg.Any<CancellationToken>());
+
+        // Assert: the rule engine ran on this run's data.
+        await _evaluation.Received(1).EvaluateAsync(EvaluationTrigger.AfterFetch, 7L, Arg.Any<CancellationToken>());
     }
 
     [Fact]

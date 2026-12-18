@@ -50,6 +50,9 @@ public sealed record UpdateLocationRequest : ILocationRequest
 
     /// <summary>IANA time zone id.</summary>
     public string TimeZone { get; init; } = string.Empty;
+
+    /// <summary>Optional: true reactivates a deactivated location, false deactivates it. Empty = unchanged.</summary>
+    public bool? IsActive { get; init; }
 }
 
 /// <summary>A location as returned by the API. All times are UTC (they end with "Z").</summary>

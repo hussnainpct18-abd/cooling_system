@@ -4,3 +4,8 @@ coverage/
 .env
 .env.local
 *.log
+.vite/
+
+# Playwright output
+test-results/
+playwright-report/

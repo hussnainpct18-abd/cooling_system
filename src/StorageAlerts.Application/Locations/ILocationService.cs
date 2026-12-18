@@ -7,6 +7,9 @@ public interface ILocationService
 {
     Task<IReadOnlyList<LocationResponse>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Every location including deactivated ones.</summary>
+    Task<IReadOnlyList<LocationResponse>> GetAllIncludingInactiveAsync(CancellationToken cancellationToken = default);
+
     Task<ServiceResult<LocationResponse>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<LocationResponse>> CreateAsync(CreateLocationRequest request,

@@ -8,7 +8,11 @@ public enum ResultStatus
     Conflict,
     ValidationFailed,
     /// <summary>Not logged in / wrong credentials (HTTP 401).</summary>
-    Unauthorized
+    Unauthorized,
+    /// <summary>Logged in, but this user may not do this to this item, e.g. a room not assigned to them (HTTP 403).</summary>
+    Forbidden,
+    /// <summary>Valid input that breaks a business rule, e.g. "stock cannot go below zero" (HTTP 422).</summary>
+    BusinessRuleViolated
 }
 
 /// <summary>
@@ -37,6 +41,11 @@ public class ServiceResult
 
     public static ServiceResult Success() => new(ResultStatus.Success, null, null);
     public static ServiceResult NotFound(string error) => new(ResultStatus.NotFound, error, null);
+    public static ServiceResult Conflict(string error) => new(ResultStatus.Conflict, error, null);
+    public static ServiceResult Forbidden(string error) => new(ResultStatus.Forbidden, error, null);
+    public static ServiceResult BusinessRule(string error) => new(ResultStatus.BusinessRuleViolated, error, null);
+    public static ServiceResult Invalid(IDictionary<string, string[]> errors) =>
+        new(ResultStatus.ValidationFailed, null, errors);
 }
 
 /// <summary>A <see cref="ServiceResult"/> that also carries a value when it succeeds.</summary>
@@ -52,8 +61,16 @@ public class ServiceResult<T> : ServiceResult
 
     public static ServiceResult<T> Success(T value) => new(ResultStatus.Success, value, null, null);
     public static new ServiceResult<T> NotFound(string error) => new(ResultStatus.NotFound, default, error, null);
-    public static ServiceResult<T> Conflict(string error) => new(ResultStatus.Conflict, default, error, null);
+    public static new ServiceResult<T> Conflict(string error) => new(ResultStatus.Conflict, default, error, null);
     public static ServiceResult<T> Unauthorized(string error) => new(ResultStatus.Unauthorized, default, error, null);
-    public static ServiceResult<T> Invalid(IDictionary<string, string[]> errors) =>
+    public static new ServiceResult<T> Forbidden(string error) => new(ResultStatus.Forbidden, default, error, null);
+    public static new ServiceResult<T> BusinessRule(string error) =>
+        new(ResultStatus.BusinessRuleViolated, default, error, null);
+
+    /// <summary>Copies a failed result of another type (e.g. an access check) into this type.</summary>
+    public static ServiceResult<T> From(ServiceResult failed) =>
+        new(failed.Status, default, failed.Error, failed.ValidationErrors);
+
+    public static new ServiceResult<T> Invalid(IDictionary<string, string[]> errors) =>
         new(ResultStatus.ValidationFailed, default, null, errors);
 }

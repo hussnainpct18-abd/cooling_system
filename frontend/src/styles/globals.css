@@ -110,3 +110,54 @@
 .marker-stale {
   border: 2px dashed var(--stale);
 }
+
+/* Alerts: a row that just arrived or escalated flashes briefly (off under reduced motion, see AlertList). */
+@keyframes row-flash {
+  0%,
+  40% {
+    background-color: rgba(247, 201, 72, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.row-flash {
+  animation: row-flash 2.4s ease-out;
+}
+
+/*
+ * Print / Save as PDF (the alert audit view): white paper, black text, no glass, no navigation.
+ * Elements marked print:hidden (dock, top bar, filters, list, buttons) are left out by Tailwind.
+ */
+@media print {
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #111111 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .glass,
+  .glass-strong {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: 1px solid #cccccc !important;
+  }
+  .print-area,
+  .print-area * {
+    color: #111111 !important;
+  }
+  .print-area code {
+    font-family: ui-monospace, monospace;
+  }
+  * {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  canvas {
+    display: none !important;
+  }
+}

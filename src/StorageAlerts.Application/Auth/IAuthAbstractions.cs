@@ -10,6 +10,27 @@ public interface IUserRepository
 
     /// <summary>Inserts a user and returns the new id.</summary>
     Task<int> CreateAsync(User user, CancellationToken ct);
+
+    // ----- user management (Administrator screens) -----
+
+    /// <summary>Every user, active or not, ordered by username.</summary>
+    Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct);
+
+    Task<User?> GetByIdAsync(int id, CancellationToken ct);
+
+    /// <summary>Saves display name, role and active flag.</summary>
+    Task<bool> UpdateAsync(User user, CancellationToken ct);
+
+    Task<bool> SetPasswordHashAsync(int userId, string passwordHash, CancellationToken ct);
+
+    /// <summary>The rooms assigned to one user (operators only have any).</summary>
+    Task<IReadOnlyList<int>> GetAssignedRoomIdsAsync(int userId, CancellationToken ct);
+
+    /// <summary>Every assignment (user id, room id), for the users list.</summary>
+    Task<IReadOnlyList<(int UserId, int RoomId)>> GetAllAssignmentsAsync(CancellationToken ct);
+
+    /// <summary>Replaces a user's assignments with exactly these rooms (in one transaction).</summary>
+    Task ReplaceAssignmentsAsync(int userId, IReadOnlyCollection<int> roomIds, CancellationToken ct);
 }
 
 /// <summary>

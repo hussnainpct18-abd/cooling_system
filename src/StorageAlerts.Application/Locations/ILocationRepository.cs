@@ -15,6 +15,15 @@ public interface ILocationRepository
     /// <summary>One active location, or null if it does not exist or was soft-deleted.</summary>
     Task<Location?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
+    /// <summary>Every location, deactivated ones too (Master data screen).</summary>
+    Task<IReadOnlyList<Location>> GetAllIncludingInactiveAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>One location, also when deactivated (so it can be edited and reactivated).</summary>
+    Task<Location?> GetByIdIncludingInactiveAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>How many rooms of this location are not deactivated.</summary>
+    Task<int> CountActiveRoomsAsync(int id, CancellationToken cancellationToken = default);
+
     /// <summary>Inserts the location and returns its new id.</summary>
     /// <exception cref="Common.DuplicateEntityException">Name + country already exists.</exception>
     Task<int> CreateAsync(Location location, CancellationToken cancellationToken = default);

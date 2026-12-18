@@ -93,7 +93,12 @@ export interface CityState {
   isPending: boolean;
   isError: boolean;
   error?: unknown;
+  /** Open alerts in the city's rooms (sum of GET /api/rooms openCritical/openWarning); undefined = not loaded. */
+  alerts?: { critical: number; warning: number };
 }
+
+/** Alerts layer colours: the same values as --critical, --warning and --ok in tokens.css. */
+const ALERT_COLORS = { critical: '#ff5a4e', warning: '#ffa62b', none: '#4ade80' };
 
 /** What one marker shows for the chosen layer and day. Stale data keeps its numbers but is marked STALE. */
 export function buildMarker(city: CityState, layer: Layer, dayKey: string, dayLabel: string): MarkerModel {
@@ -126,6 +131,37 @@ export function buildMarker(city: CityState, layer: Layer, dayKey: string, dayLa
   const stale = latest.freshness.isStale;
   const staleWords = stale ? ' Data is stale.' : '';
   const staleTag = stale ? ' · STALE' : '';
+
+  if (layer === 'alerts') {
+    const a = city.alerts;
+    if (!a) {
+      return {
+        ...base,
+        value: '…',
+        ariaLabel: `${location.name}: loading alerts`,
+        color: null,
+        stale: false,
+        loading: true,
+        failed: false,
+      };
+    }
+    const value =
+      a.critical + a.warning === 0
+        ? 'NO ALERTS'
+        : [a.critical > 0 ? `${a.critical} CRIT` : '', a.warning > 0 ? `${a.warning} WARN` : '']
+            .filter(Boolean)
+            .join(' · ');
+    return {
+      ...base,
+      value,
+      ariaLabel: `${location.name}: ${a.critical} critical and ${a.warning} warning open alerts.`,
+      color:
+        a.critical > 0 ? ALERT_COLORS.critical : a.warning > 0 ? ALERT_COLORS.warning : ALERT_COLORS.none,
+      stale: false,
+      loading: false,
+      failed: false,
+    };
+  }
 
   if (layer === 'freshness') {
     const age = latest.freshness.ageMinutes;
@@ -166,7 +202,7 @@ export function buildMarker(city: CityState, layer: Layer, dayKey: string, dayLa
     };
   }
 
-  // temperature (and the disabled "alerts" layer falls back to temperature)
+  // temperature
   return {
     ...base,
     value: `${formatTemp(day.maxTemp)} / ${formatTemp(day.minTemp)}${staleTag}`,

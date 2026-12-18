@@ -4,8 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using StorageAlerts.Application.Alerts;
 using StorageAlerts.Application.Auth;
+using StorageAlerts.Application.Demo;
 using StorageAlerts.Application.Locations;
+using StorageAlerts.Application.Products;
+using StorageAlerts.Application.Rooms;
+using StorageAlerts.Application.Stock;
 using StorageAlerts.Application.Weather;
 using StorageAlerts.Infrastructure.Auth;
 using StorageAlerts.Infrastructure.Persistence;
@@ -48,6 +53,10 @@ public static class DependencyInjection
         services.AddScoped<DemoDataSeeder>();
 
         AddWeather(services, configuration);
+        AddAlerts(services, configuration);
+
+        // The rule engine and the alert service read the clock through TimeProvider (tests can fake it).
+        services.TryAddSingleton(TimeProvider.System);
 
         // GET /health runs these checks.
         services.AddHealthChecks()
@@ -69,6 +78,24 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IAccessTokenIssuer, JwtTokenIssuer>();
         return services;
+    }
+
+    private static void AddAlerts(IServiceCollection services, IConfiguration configuration)
+    {
+        // "Alerts" section -> AlertOptions (clear checks). Rule settings live in the alert_rules table. Checked at startup.
+        services.AddOptions<AlertOptions>()
+            .Bind(configuration.GetSection(AlertOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.Configure<DemoOptions>(configuration.GetSection(DemoOptions.SectionName));
+
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IRoomRequirementRepository, RoomRequirementRepository>();
+        services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IAlertRuleRepository, AlertRuleRepository>();
+        services.AddScoped<IAlertRepository, AlertRepository>();
+        services.AddScoped<IAlertEvaluationRunRepository, AlertEvaluationRunRepository>();
     }
 
     private static void AddWeather(IServiceCollection services, IConfiguration configuration)

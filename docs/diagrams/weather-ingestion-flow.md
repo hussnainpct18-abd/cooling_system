@@ -39,7 +39,7 @@ sequenceDiagram
         end
 
         Svc->>Runs: CompleteRunAsync(Succeeded / PartialFailure / Failed)
-        Note over Svc: TODO(rule-engine): evaluate rules for fresh readings here
+        Note over Svc: AlertEvaluationService.EvaluateAsync(AfterFetch, runId)<br/>(own lock alert_evaluation; an error here is logged, the weather run stays good)
         Svc->>Lock: dispose handle → RELEASE_LOCK
         Svc-->>Timer: summary
     end
