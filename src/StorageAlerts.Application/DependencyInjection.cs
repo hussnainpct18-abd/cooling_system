@@ -1,7 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using StorageAlerts.Application.Alerts;
-using StorageAlerts.Application.Auth;
 using StorageAlerts.Application.Common;
 using StorageAlerts.Application.Demo;
 using StorageAlerts.Application.Locations;
@@ -31,9 +30,8 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<WeatherReadingQuery>, WeatherReadingQueryValidator>();
         services.AddSingleton<IValidator<PagedQuery>, PagedQueryValidator<PagedQuery>>();
 
-        // Auth: login use case (the token issuer and hasher come from Infrastructure).
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddSingleton<IValidator<LoginRequest>, LoginRequestValidator>();
+        // Auth: the login use case (AuthService) is registered by the API in AddApiAuth, next to the token
+        // issuer it needs. The Worker never logs anyone in and has no signing key, so it must not get it.
 
         // Rooms, requirements, products and stock (Part 3).
         services.AddScoped<RoomAccess>();
