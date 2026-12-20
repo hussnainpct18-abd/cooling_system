@@ -1,7 +1,9 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using StorageAlerts.Application.Auth;
 using StorageAlerts.Infrastructure;
 using StorageAlerts.Infrastructure.Auth;
 
@@ -21,6 +23,10 @@ public static class AuthSetup
     public static IServiceCollection AddApiAuth(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddJwtTokenIssuer(configuration);
+        // The login use case lives here (not in AddApplication) because it needs the token issuer above,
+        // which only the API has. The password hasher comes from AddInfrastructure.
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<IValidator<LoginRequest>, LoginRequestValidator>();
 
         var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
