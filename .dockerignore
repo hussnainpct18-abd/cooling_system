@@ -1,0 +1,14 @@
+# Used by the API and Worker images (build context = repo root).
+# Keeps the build context small and stops secrets/build output leaking into images.
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/TestResults
+.git
+.github
+.env
+**/*.user
+docs
+frontend
+tests
