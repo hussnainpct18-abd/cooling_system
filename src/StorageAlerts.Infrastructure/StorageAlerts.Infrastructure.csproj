@@ -13,7 +13,7 @@
     <!-- Creates and signs JWT access tokens (JsonWebTokenHandler). -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <!-- Pinned: the version pulled in transitively (10.0.2) has a known high-severity advisory. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <!-- Modern, fully async MySQL driver (used instead of the older MySql.Data). -->
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <!-- Runs the numbered .sql scripts once each and records them in "schemaversions". -->
