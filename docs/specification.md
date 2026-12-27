@@ -2,7 +2,9 @@
 
 DI-322 Web Technologies, Project 2. Plain-language design document. Status as of 16 Dec 2026 (auth + frontend Part 1 added).
 
-![Component diagram](diagrams/png/component-diagram.png)
+![Component diagram](diagrams/component-diagram.png)
+
+*Component diagram: the running parts and the main flow (steps 1 to 8). How to read it: [diagrams/README.md](diagrams/README.md).*
 
 ## 1. Purpose and users
 A company runs cold storage rooms in several cities. Outside heat and humidity put the stock in those
@@ -145,9 +147,9 @@ All `DATETIME(6)` columns hold UTC. See 8.4.
 | `alert_rules` (code, severity, margin, lookahead, active) | The thresholds an Administrator may change. Each alert's snapshot copies the values it used. |
 | `user_room_assignments` | Which rooms a Room operator may see and change. Managers and Administrators see all rooms. |
 
-Full picture of the tables, generated from the real database: [ERD](diagrams/erd.md).
+Full picture of the tables, generated from the real database ([editable file](diagrams/erd.drawio)):
 
-![ERD](diagrams/png/erd.png)
+![Entity relationship diagram](diagrams/erd.png)
 
 ## 6. Technology choices
 
@@ -157,7 +159,7 @@ Full picture of the tables, generated from the real database: [ERD](diagrams/erd
 | **Polly v8 via `Microsoft.Extensions.Http.Resilience`** | Microsoft's supported way to add retry, circuit breaker and timeouts to a typed `HttpClient`, configured in one readable place. |
 | **`BackgroundService` + `PeriodicTimer`** | Built into .NET (no Hangfire/Quartz, so nothing hidden to explain), and `PeriodicTimer` never starts a tick while the previous one is still running. |
 | **MySQL `GET_LOCK`** | A lock that every process connected to the database can see (API + Worker, or two Workers), and MySQL frees it automatically if the process holding it dies. |
-| **Layered projects (Api, Application, Domain, Infrastructure, Worker)** | Business rules do not depend on MySQL or HTTP, so they can be unit-tested with fakes and each layer can be explained on its own. See [application architecture](diagrams/application-architecture.md). |
+| **Layered projects (Api, Application, Domain, Infrastructure, Worker)** | Business rules do not depend on MySQL or HTTP, so they can be unit-tested with fakes and each layer can be explained on its own. See the diagram below this table. |
 | **Dapper + hand-written SQL** | Course requirement; we see and control every query. |
 | **DbUp** | Plain numbered `.sql` files run exactly once, in order, and are kept in Git. |
 | **ProblemDetails (RFC 7807) for every error** | One error shape for all clients, with `traceId` and `correlationId` so a reported error can be found in the logs. |
@@ -165,6 +167,10 @@ Full picture of the tables, generated from the real database: [ERD](diagrams/erd
 | **JWT bearer tokens, HMAC-SHA256** | Stateless: the API checks the signature and role on every request without a session table; one secret key (`Jwt:SigningKey`, user-secrets) because only our own API issues and reads the tokens. |
 | **React + Vite + TypeScript frontend** | See section 13 and [frontend/README.md](../frontend/README.md). |
 | **Provider interface (`IWeatherProvider`) + Fake provider** | The Application layer never sees Open-Meteo JSON, so the provider can be swapped with one config value; the Fake provider allows demos and tests with no internet. |
+
+![Application architecture](diagrams/application-architecture.png)
+
+*Application architecture: layers and classes. Solid arrow = depends on, dashed arrow with a triangle = implements.*
 
 ## 7. Alerting rules
 
@@ -413,6 +419,12 @@ commit messages: the team fills it in.
 | Heatwave demo | Not specified | `POST /api/demo/weather-readings` (Administrator, only when `Demo:Enabled`, 404 otherwise); fetch trigger `Simulated`, source `simulation` | Show alerts on demand without faking data: simulated rows are clearly marked and kept apart in the audit trail. | Part 2 |
 | Alert delivery | Polling with `changedSinceUtc` (pull, not push) | Built as planned, with a 5 s overlap (`serverTimeUtc` = now − 5 s) | See 8.5. | Part 2 |
 | Rooms, requirements, products, stock, admin screens | In the brief and README feature table | Built | — | Part 3 |
+| Rule engine classes | One evaluator class per condition (`IRuleConditionEvaluator`, Strategy pattern), `EffectiveRequirementCalculator`, `AlertDecider` | Static pure functions: `AlertRules` (one method per family), `RoomConditions`, `AlertLifecycle`, run by `AlertEvaluationService` | TO CONFIRM (the code comments only say that pure functions are easy to unit-test) | `d243eac` |
+| Acknowledgements | Own table `alert_acknowledgements` | A row in `alert_events` with type `Acknowledged`, the user and the note | One append-only timeline per alert (comment in script `0011`) | `d243eac` |
+| Roles | Tables `roles` and `user_roles` | ENUM column `users.role`, one role per user | One role per user is enough for the brief (see 5.4) | `3da0865` |
+| Stock endpoints | Own `StockController` | Part of `RoomsController` (`/api/rooms/{id}/stock`, `/api/rooms/{id}/stock-movements`) | TO CONFIRM | `d243eac` |
+| Names | `rule_evaluation_runs`, `storage_rooms`, lock `rule_evaluation`, `StockMovementRepository`, `MovementDirection`, `WeatherFetchBackgroundService` | `alert_evaluation_runs`, `rooms`, lock `alert_evaluation`, `StockRepository`, `StockDirection`, `WeatherFetchWorker` | TO CONFIRM | `c8ce1de`, `d243eac` |
+| Layer rule | The API uses Infrastructure only to register services | `ApiControllerBase` and `AuthController` read claim names from `JwtTokenIssuer`; `GlobalExceptionHandler` calls `DatabaseErrors`; the Worker catches `MySqlException` (red arrow in the architecture diagram shows the API part) | TO CONFIRM | TO CONFIRM |
 
 ## 11. Holes we found ourselves
 Problems we found while reviewing our own work. Not fixed yet unless stated.
@@ -459,8 +471,6 @@ Problems we found while reviewing our own work. Not fixed yet unless stated.
 - Integration tests that start the real API against a throw-away MySQL (WebApplicationFactory + a test container),
   and Playwright tests against a fresh database instead of the development one.
 - Dockerfiles for the API and the Worker, and a CI pipeline that builds and tests every pull request.
-
-![Application architecture](diagrams/png/application-architecture.png)
 
 ## 13. Frontend architecture
 

@@ -1,0 +1,79 @@
+---
+title: "Class diagram: stock"
+config:
+  theme: default
+  look: classic
+  class:
+    useMaxWidth: false
+---
+classDiagram
+    direction TB
+    class RoomsController {
+        <<Api>>
+        GET /api/rooms/id/stock
+        GET /api/rooms/id/stock-movements
+        POST /api/rooms/id/stock-movements
+    }
+    class IStockService {
+        <<interface>>
+        +GetStockAsync(roomId, asOfUtc, actor, ct) RoomStockResponse
+        +GetMovementsAsync(roomId, query, actor, ct) StockMovementResponse[]
+        +RecordAsync(roomId, request, actor, ct) RecordMovementResponse
+    }
+    class StockService {
+        +GetStockAsync(...)
+        +GetMovementsAsync(...)
+        +RecordAsync(...)
+    }
+    class RoomAccess {
+        +GetAsync(roomId, actor, ct) RoomRecord
+        +VisibleRoomIdsAsync(actor, ct) int[]
+    }
+    class IProductRepository {
+        <<interface>>
+    }
+    class IStockRepository {
+        <<interface>>
+        +GetStockAsync(roomId, asOfUtc, ct) StockLine[]
+        +GetMovementsAsync(roomId, query, ct) MovementRecord[]
+        +GetMovementAsync(id, ct) MovementRecord
+        +RecordAsync(movement, ct) RecordMovementResult
+    }
+    class StockRepository {
+        <<Infrastructure, Dapper>>
+        locks the room row, then SUM(In) - SUM(Out)
+    }
+    class StockMovement {
+        <<entity>>
+        +long Id
+        +int RoomId
+        +int ProductId
+        +StockDirection Direction
+        +decimal Quantity
+        +string? Reference
+        +DateTime OccurredAtUtc
+        +int RecordedByUserId
+    }
+    class StockDirection {
+        <<enumeration>>
+        In
+        Out
+    }
+    RoomsController --> IStockService : calls
+    IStockService <|.. StockService : implements
+    StockService --> RoomAccess : may this user see the room?
+    StockService --> IProductRepository : product exists and is active
+    StockService --> IStockRepository : read and record
+    IStockRepository <|.. StockRepository : implements
+    IStockRepository ..> StockMovement : append only
+    StockMovement --> StockDirection
+    %% Colours: yellow = Api, purple = Worker, green = Application, dark green = Domain, orange = Infrastructure
+    style RoomsController fill:#FFF2CC,stroke:#D6B656,color:#1A1A1A
+    style IStockService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style StockService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style RoomAccess fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style IProductRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style IStockRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style StockRepository fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style StockMovement fill:#B9DDB5,stroke:#82B366,color:#1A1A1A
+    style StockDirection fill:#B9DDB5,stroke:#82B366,color:#1A1A1A

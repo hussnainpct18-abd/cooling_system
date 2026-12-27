@@ -134,7 +134,7 @@ The solution uses a **layered (clean) architecture**. Each layer has one job, an
 | `StorageAlerts.Domain` | Business entities (`Location`, `WeatherReading`, `WeatherFetchRun`, `WeatherFetchAttempt`, `User`) and enums (incl. `UserRole`). | nothing |
 | `StorageAlerts.Application` | Use cases (`LocationService`, `WeatherIngestionService`, `WeatherQueryService`, `AuthService`), DTOs, validators, **interfaces** (`ILocationRepository`, `IWeatherProvider`, `IDistributedLock`, `IUserRepository`, `IPasswordHasher`, `IAccessTokenIssuer`, ...), `WeatherOptions`. | Domain |
 | `StorageAlerts.Infrastructure` | Dapper repositories, `DbConnectionFactory`, DbUp migrator, SQL scripts, Open-Meteo + Fake weather providers, Polly pipeline, MySQL lock, health checks, JWT token issuer, password hasher, demo-user seeder. | Application, Domain |
-| `StorageAlerts.Api` | Controllers, error handling, Swagger, JWT validation + roles + CORS (`Auth/AuthSetup.cs`), `Program.cs`. | Application, Infrastructure (*only* for DI registration) |
+| `StorageAlerts.Api` | Controllers, error handling, Swagger, JWT validation + roles + CORS (`Auth/AuthSetup.cs`), `Program.cs`. | Application, Infrastructure (for DI registration; three classes also use its types directly: `ApiControllerBase`, `AuthController`, `GlobalExceptionHandler`) |
 | `StorageAlerts.Worker` | Scheduled weather fetch (`WeatherFetchWorker`). A second process next to the API. | Application, Infrastructure |
 | `StorageAlerts.Tests` | Unit tests: services with faked repositories, Open-Meteo parser, the real Polly pipeline with a fake network, auth. | Application, Domain, Infrastructure |
 | `frontend/` | React web app (not a .NET project). Talks to the Api over HTTP only. | — |
@@ -166,7 +166,7 @@ StorageWeatherAlerts/
 ├── tests/
 │   └── StorageAlerts.Tests/           xUnit tests (Locations, Weather, ErrorHandling, Auth) + TestData/
 ├── docs/
-│   ├── diagrams/                      .drawio + Mermaid .md diagrams, png/ exports
+│   ├── diagrams/                      .drawio, .png and .svg diagrams, Mermaid sources, class diagrams, own README
 │   ├── screenshots/                   README screenshots (npm run screenshots)
 │   └── specification.md               Design specification
 ├── docker-compose.yml                 MySQL 8.4 for local development
@@ -179,24 +179,27 @@ StorageWeatherAlerts/
 
 ### Diagrams
 
-| Diagram | Picture | Editable (draw.io) | Text (Mermaid) |
-|---|---|---|---|
-| Component diagram | [PNG](docs/diagrams/png/component-diagram.png) | [component-diagram.drawio](docs/diagrams/component-diagram.drawio) | [component-diagram.md](docs/diagrams/component-diagram.md) |
-| ERD (generated from the real database) | [PNG](docs/diagrams/png/erd.png) | [erd.drawio](docs/diagrams/erd.drawio) | [erd.md](docs/diagrams/erd.md) |
-| Application architecture (layers + classes) | [PNG](docs/diagrams/png/application-architecture.png) | [application-architecture.drawio](docs/diagrams/application-architecture.drawio) | [application-architecture.md](docs/diagrams/application-architecture.md) |
-| Weather ingestion flow (sequence) | [PNG](docs/diagrams/png/weather-ingestion-flow.png) | — | [weather-ingestion-flow.md](docs/diagrams/weather-ingestion-flow.md) |
+Made from the real code and database (28 Dec 2026). How to read, edit and export them:
+[docs/diagrams/README.md](docs/diagrams/README.md).
 
-![Component diagram](docs/diagrams/png/component-diagram.png)
+![Component diagram](docs/diagrams/component-diagram.png)
 
-![Application architecture](docs/diagrams/png/application-architecture.png)
+*Component diagram: the API, the Worker (scheduler), the rule engine, MySQL, the React app and the external systems.
+The red numbers 1 to 8 are the main flow. [Edit in draw.io](docs/diagrams/component-diagram.drawio)*
 
-The PNGs in `docs/diagrams/png/` are rendered from the Mermaid versions. To export the draw.io versions
-instead (same file names, they replace the PNGs): open the `.drawio` file in [draw.io / diagrams.net](https://app.diagrams.net/)
-or draw.io Desktop and use **File → Export as → PNG**, or with draw.io Desktop's command line:
+![Entity relationship diagram](docs/diagrams/erd.png)
 
-```bash
-drawio -x -f png -o docs/diagrams/png docs/diagrams/*.drawio
-```
+*Entity relationship diagram: all 15 tables and 22 foreign keys, generated from `information_schema`.
+[Edit in draw.io](docs/diagrams/erd.drawio)*
+
+![Application architecture](docs/diagrams/application-architecture.png)
+
+*Application architecture: layers and classes. Solid arrow = depends on, dashed arrow with a triangle = implements.
+[Edit in draw.io](docs/diagrams/application-architecture.drawio)*
+
+Class diagrams: [alerts and rule engine](docs/diagrams/class-diagrams/alerts-rule-engine.png),
+[weather ingestion](docs/diagrams/class-diagrams/weather-ingestion.png), [stock](docs/diagrams/class-diagrams/stock.png).
+Sequence diagram: [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md).
 
 ---
 
@@ -828,9 +831,8 @@ The same flows run automatically in the Playwright smoke tests (`cd frontend && 
 ## 16. Project documents
 
 - [Specification](docs/specification.md)
-- [Diagrams](docs/diagrams/) — [component](docs/diagrams/component-diagram.md), [ERD](docs/diagrams/erd.md),
-  [application architecture](docs/diagrams/application-architecture.md), [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
-  (each also as `.drawio` and in `png/`)
+- [Diagrams](docs/diagrams/README.md) — component, ERD, application architecture and class diagrams
+  (`.drawio`, `.png`, `.svg`, Mermaid), [weather ingestion flow](docs/diagrams/weather-ingestion-flow.md)
 - [Frontend README](frontend/README.md)
 - [Contribution statement](CONTRIBUTIONS.md)
 
@@ -841,8 +843,7 @@ The same flows run automatically in the Playwright smoke tests (`cd frontend && 
 - [ ] `dotnet build` with 0 warnings, `dotnet test tests/StorageAlerts.Tests` green (82).
 - [ ] `cd frontend && npm run lint && npm test && npm run build` green (78 tests).
 - [ ] API + Worker + `npm run dev` running: `npm run e2e` (4 smoke tests) and `npm run e2e:a11y` (10 pages) green.
-- [ ] Diagrams opened in draw.io and exported again to `docs/diagrams/png/` (component, application
-      architecture, ERD changed in Part 3).
+- [ ] Diagrams in `docs/diagrams/` still match the code (exported again after any change to classes or tables).
 - [ ] Screenshots up to date (`npm run screenshots`).
 - [ ] `CONTRIBUTIONS.md` filled in (names, roll numbers, areas) and checked against `git shortlog -sne`.
 - [ ] Team table below filled in.

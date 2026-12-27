@@ -1,0 +1,115 @@
+---
+title: "Class diagram: weather ingestion"
+config:
+  theme: default
+  look: classic
+  class:
+    useMaxWidth: false
+---
+classDiagram
+    direction TB
+    class WeatherFetchWorker {
+        <<BackgroundService, Worker>>
+        #ExecuteAsync(stoppingToken)
+    }
+    class WeatherController {
+        <<Api>>
+        POST /api/weather/fetch-runs
+    }
+    class IWeatherIngestionService {
+        <<interface>>
+        +RunAsync(trigger, ct) WeatherFetchRunSummary
+    }
+    class WeatherIngestionService {
+        +LockName = "weather_ingestion"$
+        +RunAsync(trigger, ct) WeatherFetchRunSummary
+    }
+    class IWeatherProvider {
+        <<interface>>
+        +GetWeatherAsync(latitude, longitude, ct) ProviderWeatherResult
+    }
+    class OpenMeteoWeatherProvider {
+        <<Infrastructure, HttpClient + Polly>>
+        +BuildUrl(latitude, longitude, forecastDays)$ string
+    }
+    class FakeWeatherProvider {
+        <<Infrastructure, offline demo>>
+    }
+    class OpenMeteoParser {
+        <<static>>
+    }
+    class ILocationRepository {
+        <<interface>>
+        +GetAllAsync(ct) Location[]
+    }
+    class IWeatherReadingRepository {
+        <<interface>>
+        +AddReadingsAsync(readings, ct) int
+        +GetLatestObservationAsync(locationId, ct) WeatherReading
+        +GetLatestForecastAsync(locationId, fromUtc, ct) WeatherReading[]
+    }
+    class WeatherReadingRepository {
+        <<Infrastructure, Dapper>>
+    }
+    class IWeatherFetchRunRepository {
+        <<interface>>
+        +CreateRunAsync(run, ct) long
+        +AddAttemptAsync(attempt, ct)
+        +CompleteRunAsync(run, ct)
+        +GetLastSuccessfulFetchAsync(locationId, ct) DateTime?
+    }
+    class WeatherFetchRunRepository {
+        <<Infrastructure, Dapper>>
+    }
+    class IDistributedLock {
+        <<interface>>
+        +TryAcquireAsync(lockName, ct) IAsyncDisposable
+    }
+    class MySqlDistributedLock {
+        <<Infrastructure, GET_LOCK>>
+    }
+    class IAlertEvaluationService {
+        <<interface>>
+        +EvaluateAsync(trigger, fetchRunId, ct) EvaluationResult
+    }
+    class WeatherOptions {
+        <<options>>
+        +int IntervalMinutes
+        +string Provider
+        +int MaxParallelLocations
+        +int StaleAfterMinutes
+    }
+    WeatherFetchWorker ..> IWeatherIngestionService : every tick
+    WeatherFetchWorker --> WeatherOptions : interval
+    WeatherController --> IWeatherIngestionService : manual run
+    IWeatherIngestionService <|.. WeatherIngestionService : implements
+    WeatherIngestionService --> IDistributedLock : 1 lock
+    WeatherIngestionService --> ILocationRepository : 2 active locations
+    WeatherIngestionService --> IWeatherProvider : 3 one call per city
+    WeatherIngestionService --> IWeatherReadingRepository : 4 save readings
+    WeatherIngestionService --> IWeatherFetchRunRepository : 5 run + attempts
+    WeatherIngestionService --> IAlertEvaluationService : 6 evaluate
+    IWeatherProvider <|.. OpenMeteoWeatherProvider : implements
+    IWeatherProvider <|.. FakeWeatherProvider : implements
+    OpenMeteoWeatherProvider ..> OpenMeteoParser : JSON to readings
+    IWeatherReadingRepository <|.. WeatherReadingRepository : implements
+    IWeatherFetchRunRepository <|.. WeatherFetchRunRepository : implements
+    IDistributedLock <|.. MySqlDistributedLock : implements
+    %% Colours: yellow = Api, purple = Worker, green = Application, dark green = Domain, orange = Infrastructure
+    style WeatherFetchWorker fill:#E1D5E7,stroke:#9673A6,color:#1A1A1A
+    style WeatherController fill:#FFF2CC,stroke:#D6B656,color:#1A1A1A
+    style IWeatherIngestionService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style WeatherIngestionService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style IWeatherProvider fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style OpenMeteoWeatherProvider fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style FakeWeatherProvider fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style OpenMeteoParser fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style ILocationRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style IWeatherReadingRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style WeatherReadingRepository fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style IWeatherFetchRunRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style WeatherFetchRunRepository fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style IDistributedLock fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style MySqlDistributedLock fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style IAlertEvaluationService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style WeatherOptions fill:#D5E8D4,stroke:#82B366,color:#1A1A1A

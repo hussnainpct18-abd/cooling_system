@@ -1,0 +1,73 @@
+---
+title: "Application architecture: Storage & Weather Alerts"
+config:
+  theme: default
+  look: classic
+---
+%% Solid arrow = depends on / calls. Dashed arrow = implements. Pink = example path.
+flowchart TB
+    classDef front fill:#DAE8FC,stroke:#6C8EBF,color:#1A1A1A
+    classDef api fill:#FFF2CC,stroke:#D6B656,color:#1A1A1A
+    classDef worker fill:#E1D5E7,stroke:#9673A6,color:#1A1A1A
+    classDef app fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    classDef infra fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    classDef db fill:#EEEEEE,stroke:#666666,color:#1A1A1A
+    classDef hot stroke:#C2185B,stroke-width:3px,color:#1A1A1A
+
+    subgraph FE["Frontend (React)"]
+        PG["Pages"]:::front --> HK["Query hooks"]:::front --> CL["apiFetch"]:::front
+    end
+    subgraph API["Presentation: StorageAlerts.Api"]
+        AC["AlertsController"]:::hot
+        OC["8 other controllers"]:::api
+        LEAK["ApiControllerBase, AuthController,<br/>GlobalExceptionHandler"]:::api
+    end
+    subgraph WK["Background: StorageAlerts.Worker"]
+        WW["WeatherFetchWorker"]:::worker
+    end
+    subgraph APP["Application: StorageAlerts.Application"]
+        IA["IAlertService"]:::hot
+        SA["AlertService"]:::hot
+        RA["IAlertRepository"]:::hot
+        SO["Other services"]:::app
+        RO["Other repository interfaces"]:::app
+        SE["AlertEvaluationService<br/>+ RoomConditions, AlertRules, AlertLifecycle"]:::app
+        IL["IDistributedLock"]:::app
+        SW["WeatherIngestionService"]:::app
+        IW["IWeatherProvider"]:::app
+    end
+    subgraph DOM["Domain: StorageAlerts.Domain"]
+        EN["13 entities + enums"]:::app
+    end
+    subgraph INF["Infrastructure: StorageAlerts.Infrastructure"]
+        XA["AlertRepository"]:::hot
+        XO["10 other Dapper repositories"]:::infra
+        XL["MySqlDistributedLock"]:::infra
+        XW["OpenMeteoWeatherProvider, FakeWeatherProvider"]:::infra
+        XS["JwtTokenIssuer, DatabaseErrors"]:::infra
+    end
+    DB[("MySQL 8.4")]:::db
+
+    CL ==>|"HTTP(S) JSON + JWT"| AC
+    CL --> OC
+    AC ==>|calls| IA
+    SA -.->|implements| IA
+    SA ==>|calls| RA
+    XA -.->|implements| RA
+    XA ==>|"Dapper SQL"| DB
+    OC -->|"call interfaces"| SO
+    SO --> RO
+    XO -.->|implement| RO
+    WW -->|"IWeatherIngestionService"| SW
+    SW -->|"IAlertEvaluationService"| SE
+    SW --> IW
+    SW --> IL
+    SE --> IL
+    SE --> RO
+    XL -.->|implements| IL
+    XW -.->|implement| IW
+    XO --> DB
+    XL --> DB
+    APP -->|"depends on"| DOM
+    INF -->|"depends on"| DOM
+    LEAK -->|"direct use: breaks the ideal rule"| XS
