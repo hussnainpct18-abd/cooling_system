@@ -2,7 +2,7 @@
 #   docker build -t storage-alerts-web frontend
 
 # ---------- 1) Build stage: Node 24 (jsdom/vite need a recent Node) ----------
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci
