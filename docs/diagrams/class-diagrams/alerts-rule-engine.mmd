@@ -1,0 +1,159 @@
+---
+title: "Class diagram: alerts and rule engine"
+config:
+  theme: default
+  look: classic
+  class:
+    useMaxWidth: false
+---
+%% The rules are static pure functions (one method per family), not Strategy classes.
+classDiagram
+    direction TB
+    class IAlertEvaluationService {
+        <<interface>>
+        +EvaluateAsync(trigger, fetchRunId, ct) EvaluationResult
+    }
+    class AlertEvaluationService {
+        +LockName = "alert_evaluation"$
+        +EvaluateAsync(trigger, fetchRunId, ct) EvaluationResult
+    }
+    class RoomConditions {
+        <<static, pure>>
+        +Calculate(room, requirement, stockedProducts)$ EffectiveConditions
+        +NextRisk(conditions, forecast)$ RiskItem[]
+    }
+    class AlertRules {
+        <<static, pure>>
+        +Evaluate(room, conditions, weather, rules, now)$ FamilyResult[]
+        +Heat(...)$ RuleFinding
+        +Cold(...)$ RuleFinding
+        +Humidity(...)$ RuleFinding
+        +Stale(...)$ RuleFinding
+        +Conflict(...)$ RuleFinding
+    }
+    class AlertLifecycle {
+        <<static, pure>>
+        +Decide(result, openAlert, clearChecksToResolve)$ AlertDecision
+        +AutoResolveReason(alert)$ ResolutionReason
+    }
+    class AlertDecision {
+        <<enumeration>>
+        None
+        Raise
+        Escalate
+        Repeat
+        ClearCheck
+        AutoResolve
+    }
+    class IAlertRepository {
+        <<interface>>
+        +GetUnresolvedAsync(ct) Alert[]
+        +RaiseAsync(alert, raisedEvent, ct) long
+        +RepeatAsync(...)
+        +EscalateAsync(...)
+        +AddClearCheckAsync(...)
+        +AutoResolveAsync(...) bool
+        +AcknowledgeAsync(...) AlertActionOutcome
+        +ResolveAsync(...) AlertActionOutcome
+    }
+    class AlertRepository {
+        <<Infrastructure, Dapper>>
+    }
+    class IAlertRuleRepository {
+        <<interface>>
+        +GetAllAsync(ct)
+        +UpdateAsync(rule, ct) bool
+    }
+    class AlertRuleRepository {
+        <<Infrastructure, Dapper>>
+    }
+    class IDistributedLock {
+        <<interface>>
+        +TryAcquireAsync(lockName, ct) IAsyncDisposable
+    }
+    class MySqlDistributedLock {
+        <<Infrastructure, GET_LOCK>>
+    }
+    class TimeProvider {
+        <<.NET clock>>
+        +GetUtcNow()
+    }
+    class Alert {
+        <<entity>>
+        +long Id
+        +int RoomId
+        +ConditionFamily Family
+        +AlertSeverity Severity
+        +AlertState State
+        +int OccurrenceCount
+        +int ConsecutiveClearChecks
+        +string SnapshotJson
+        +int RowVersion
+    }
+    class AlertRule {
+        <<entity>>
+        +string Code
+        +ConditionFamily Family
+        +RuleSource Source
+        +AlertSeverity Severity
+        +decimal? Margin
+        +int? LookaheadHours
+        +bool IsActive
+    }
+    class ConditionFamily {
+        <<enumeration>>
+        Heat
+        Cold
+        Humidity
+        StaleData
+        RequirementConflict
+    }
+    class AlertSeverity {
+        <<enumeration>>
+        Warning
+        Critical
+    }
+    class AlertState {
+        <<enumeration>>
+        Open
+        Acknowledged
+        Resolved
+    }
+    IAlertEvaluationService <|.. AlertEvaluationService : implements
+    AlertEvaluationService ..> RoomConditions : 1 limits
+    AlertEvaluationService ..> AlertRules : 2 findings
+    AlertEvaluationService ..> AlertLifecycle : 3 decision
+    AlertEvaluationService --> IAlertRepository : 4 save
+    AlertEvaluationService --> IAlertRuleRepository : rule settings
+    AlertEvaluationService --> IDistributedLock : one run at a time
+    AlertEvaluationService --> TimeProvider : now
+    IAlertRepository <|.. AlertRepository : implements
+    IAlertRuleRepository <|.. AlertRuleRepository : implements
+    IDistributedLock <|.. MySqlDistributedLock : implements
+    AlertLifecycle ..> AlertDecision : returns
+    AlertRules ..> AlertRule : reads settings
+    IAlertRepository ..> Alert : stores
+    Alert --> AlertState
+    Alert --> AlertSeverity
+    Alert --> ConditionFamily
+    AlertRule --> ConditionFamily
+    AlertRule --> AlertSeverity
+    %% Colours: yellow = Api, purple = Worker, green = Application, dark green = Domain, orange = Infrastructure
+    style IAlertEvaluationService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertEvaluationService fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style RoomConditions fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertRules fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertLifecycle fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertDecision fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style IAlertRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertRepository fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style IAlertRuleRepository fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style AlertRuleRepository fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style IDistributedLock fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    style MySqlDistributedLock fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    style TimeProvider fill:#FFFFFF,stroke:#333333,color:#1A1A1A
+    style Alert fill:#B9DDB5,stroke:#82B366,color:#1A1A1A
+    style AlertRule fill:#B9DDB5,stroke:#82B366,color:#1A1A1A
+    style ConditionFamily fill:#B9DDB5,stroke:#82B366,color:#1A1A1A
+    style AlertSeverity fill:#B9DDB5,stroke:#82B366,color:#1A1A1A
+    style AlertState fill:#B9DDB5,stroke:#82B366,color:#1A1A1A

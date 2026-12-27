@@ -1,0 +1,61 @@
+---
+title: "Component diagram: Storage & Weather Alerts"
+config:
+  theme: default
+  look: classic
+---
+flowchart LR
+    classDef front fill:#DAE8FC,stroke:#6C8EBF,color:#1A1A1A
+    classDef api fill:#FFF2CC,stroke:#D6B656,color:#1A1A1A
+    classDef worker fill:#E1D5E7,stroke:#9673A6,color:#1A1A1A
+    classDef app fill:#D5E8D4,stroke:#82B366,color:#1A1A1A
+    classDef infra fill:#FFE6CC,stroke:#D79B00,color:#1A1A1A
+    classDef db fill:#EEEEEE,stroke:#666666,color:#1A1A1A
+    classDef ext fill:#FFFFFF,stroke:#333333,color:#1A1A1A,stroke-dasharray:6 4
+
+    subgraph CLIENT["CLIENT SIDE"]
+        USERS(["Room Operator, Regional Manager, Administrator"])
+        SPA["React SPA (frontend)<br/>pages, TanStack Query hooks, apiFetch"]:::front
+    end
+    subgraph SERVER["OUR SERVER SIDE"]
+        subgraph APIP["StorageAlerts.Api (process 1)"]
+            MW["Middleware: correlation id, logging, exception handler,<br/>CORS, authentication, authorization"]:::api
+            CT["9 controllers"]:::api
+            MIG["DatabaseMigrator (DbUp)"]:::api
+        end
+        subgraph WKP["StorageAlerts.Worker (process 2)"]
+            WK["WeatherFetchWorker<br/>PeriodicTimer, every 60 min"]:::worker
+        end
+        subgraph APP["StorageAlerts.Application (shared by both processes)"]
+            SV["AlertService, StockService,<br/>master data and other services"]:::app
+            RE["Rule engine: AlertEvaluationService,<br/>RoomConditions, AlertRules, AlertLifecycle"]:::app
+            IG["WeatherIngestionService"]:::app
+        end
+        OM["OpenMeteoWeatherProvider<br/>+ Polly pipeline"]:::infra
+        LK["MySqlDistributedLock<br/>GET_LOCK"]:::infra
+        RP["11 Dapper repositories"]:::infra
+        DB[("MySQL 8.4 storage_alerts")]:::db
+    end
+    subgraph EXT["EXTERNAL"]
+        CS["Consumer systems"]:::ext
+        MT["Open-Meteo API"]:::ext
+    end
+
+    USERS -->|"use in the browser"| SPA
+    SPA -->|"7 poll alerts every 60 s, 8 acknowledge / resolve<br/>HTTP(S) JSON + Bearer JWT"| MW
+    CS -->|"7 GET /api/alerts?changedSinceUtc="| MW
+    MW -->|request| CT
+    CT -->|"call service interfaces"| SV
+    CT -.->|"manual evaluation"| RE
+    CT -.->|"manual weather run"| IG
+    WK -->|"1 scheduler tick"| IG
+    IG -->|"2 take DB lock"| LK
+    IG -->|"3 load active locations, 5 save readings + run"| RP
+    IG -->|"4 IWeatherProvider"| OM
+    OM -->|"4 HTTPS GET forecast per LOCATION"| MT
+    IG -->|"6 evaluate after fetch"| RE
+    RE -->|"6 raise / repeat / escalate / resolve"| RP
+    SV -->|"8 save alert state + event"| RP
+    RP -->|"Dapper SQL over MySqlConnector"| DB
+    LK -->|"GET_LOCK / RELEASE_LOCK"| DB
+    MIG -->|"migrations on startup"| DB

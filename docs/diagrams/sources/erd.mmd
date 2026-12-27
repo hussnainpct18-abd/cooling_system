@@ -1,0 +1,205 @@
+---
+title: "Entity relationship diagram: Storage & Weather Alerts"
+config:
+  theme: default
+---
+%% Generated from information_schema (15 tables, 22 foreign keys)
+erDiagram
+    weather_fetch_runs |o--o{ alert_evaluation_runs : "fetch_run_id"
+    alerts ||--o{ alert_events : "alert_id"
+    alert_evaluation_runs |o--o{ alert_events : "evaluation_run_id"
+    users |o--o{ alert_events : "user_id"
+    users |o--o{ alert_rules : "updated_by_user_id"
+    weather_readings |o--o{ alerts : "first_reading_id"
+    weather_readings |o--o{ alerts : "latest_reading_id"
+    alert_evaluation_runs ||--o{ alerts : "raised_by_evaluation_run_id"
+    users |o--o{ alerts : "resolved_by_user_id"
+    rooms ||--o{ alerts : "room_id"
+    users |o--o{ room_requirements : "created_by_user_id"
+    rooms ||--o{ room_requirements : "room_id"
+    locations ||--o{ rooms : "location_id"
+    products ||--o{ stock_movements : "product_id"
+    users ||--o{ stock_movements : "recorded_by_user_id"
+    rooms ||--o{ stock_movements : "room_id"
+    rooms ||--o{ user_room_assignments : "room_id"
+    users ||--o{ user_room_assignments : "user_id"
+    locations ||--o{ weather_fetch_attempts : "location_id"
+    weather_fetch_runs ||--o{ weather_fetch_attempts : "run_id"
+    weather_fetch_runs ||--o{ weather_readings : "fetch_run_id"
+    locations ||--o{ weather_readings : "location_id"
+    alert_evaluation_runs {
+        BIGINT id PK
+        ENUM trigger_type
+        BIGINT fetch_run_id FK "NULL"
+        DATETIME_6 started_at_utc
+        DATETIME_6 finished_at_utc  "NULL"
+        ENUM status
+        INT rooms_evaluated
+        INT alerts_raised
+        INT alerts_escalated
+        INT alerts_repeated
+        INT alerts_resolved
+        VARCHAR_1000 error_summary  "NULL"
+    }
+    alert_events {
+        BIGINT id PK
+        BIGINT alert_id FK
+        ENUM event_type
+        DATETIME_6 at_utc
+        INT user_id FK "NULL"
+        ENUM from_severity  "NULL"
+        ENUM to_severity  "NULL"
+        VARCHAR_500 note  "NULL"
+        BIGINT evaluation_run_id FK "NULL"
+    }
+    alert_rules {
+        VARCHAR_50 code PK
+        VARCHAR_100 name
+        VARCHAR_300 description
+        ENUM family
+        ENUM source
+        ENUM severity
+        DECIMAL_5_2 margin  "NULL"
+        INT lookahead_hours  "NULL"
+        BOOLEAN is_active
+        INT sort_order
+        DATETIME_6 updated_at_utc  "NULL"
+        INT updated_by_user_id FK "NULL"
+    }
+    alerts {
+        BIGINT id PK
+        INT room_id FK
+        ENUM family
+        ENUM severity
+        ENUM state
+        VARCHAR_50 rule_code
+        VARCHAR_300 summary
+        DATETIME_6 raised_at_utc
+        DATETIME_6 last_seen_at_utc
+        DATETIME_6 updated_at_utc
+        INT occurrence_count
+        INT consecutive_clear_checks
+        BOOLEAN forecast_only
+        DATETIME_6 expected_at_utc  "NULL"
+        BIGINT first_reading_id FK "NULL"
+        BIGINT latest_reading_id FK "NULL"
+        JSON snapshot_json
+        BIGINT raised_by_evaluation_run_id FK
+        DATETIME_6 resolved_at_utc  "NULL"
+        INT resolved_by_user_id FK "NULL"
+        ENUM resolution_reason  "NULL"
+        INT row_version
+        VARCHAR_40 open_key UK "NULL"
+    }
+    locations {
+        INT id PK
+        VARCHAR_100 name UK
+        CHAR_2 country_code UK
+        DECIMAL_9_6 latitude
+        DECIMAL_9_6 longitude
+        VARCHAR_64 time_zone
+        BOOLEAN is_active
+        DATETIME_6 created_at_utc
+        DATETIME_6 updated_at_utc  "NULL"
+    }
+    products {
+        INT id PK
+        VARCHAR_100 name UK
+        VARCHAR_20 unit
+        DECIMAL_5_2 min_temp_c
+        DECIMAL_5_2 max_temp_c
+        DECIMAL_5_2 min_humidity_pct
+        DECIMAL_5_2 max_humidity_pct
+        BOOLEAN is_active
+        DATETIME_6 created_at_utc
+        DATETIME_6 updated_at_utc  "NULL"
+    }
+    room_requirements {
+        INT id PK
+        INT room_id FK, UK
+        DATETIME_6 effective_from_utc UK
+        DECIMAL_5_2 min_temp_c
+        DECIMAL_5_2 max_temp_c
+        DECIMAL_5_2 min_humidity_pct
+        DECIMAL_5_2 max_humidity_pct
+        INT created_by_user_id FK "NULL"
+        DATETIME_6 created_at_utc
+    }
+    rooms {
+        INT id PK
+        INT location_id FK
+        VARCHAR_20 code UK
+        VARCHAR_100 name
+        ENUM status
+        DECIMAL_5_2 cooling_capacity_c
+        DECIMAL_5_2 heating_capacity_c
+        DECIMAL_5_2 dehumidify_capacity_pct
+        DECIMAL_12_2 storage_capacity  "NULL"
+        VARCHAR_20 capacity_unit  "NULL"
+        BOOLEAN is_active
+        DATETIME_6 created_at_utc
+        DATETIME_6 updated_at_utc  "NULL"
+    }
+    schemaversions {
+        INT schemaversionid PK
+        VARCHAR_255 scriptname
+        TIMESTAMP applied
+    }
+    stock_movements {
+        BIGINT id PK
+        INT room_id FK
+        INT product_id FK
+        ENUM direction
+        DECIMAL_12_3 quantity
+        VARCHAR_200 reference  "NULL"
+        DATETIME_6 occurred_at_utc
+        INT recorded_by_user_id FK
+    }
+    user_room_assignments {
+        INT user_id PK, FK
+        INT room_id PK, FK
+        DATETIME_6 created_at_utc
+    }
+    users {
+        INT id PK
+        VARCHAR_50 username UK
+        VARCHAR_100 display_name
+        VARCHAR_255 password_hash
+        ENUM role
+        BOOLEAN is_active
+        DATETIME_6 created_at_utc
+    }
+    weather_fetch_attempts {
+        BIGINT id PK
+        BIGINT run_id FK
+        INT location_id FK
+        BOOLEAN succeeded
+        INT http_status  "NULL"
+        INT duration_ms
+        INT readings_stored
+        VARCHAR_1000 error_message  "NULL"
+        DATETIME_6 created_at_utc
+    }
+    weather_fetch_runs {
+        BIGINT id PK
+        ENUM trigger_type
+        DATETIME_6 started_at_utc
+        DATETIME_6 finished_at_utc  "NULL"
+        ENUM status
+        INT locations_total
+        INT locations_succeeded
+        INT locations_failed
+        INT readings_stored
+        VARCHAR_1000 error_summary  "NULL"
+    }
+    weather_readings {
+        BIGINT id PK
+        INT location_id FK, UK
+        BIGINT fetch_run_id FK
+        ENUM reading_type UK
+        DATETIME_6 valid_at_utc UK
+        DATETIME_6 fetched_at_utc UK
+        DECIMAL_5_2 temperature_c
+        DECIMAL_5_2 humidity_pct
+        VARCHAR_50 source
+    }
