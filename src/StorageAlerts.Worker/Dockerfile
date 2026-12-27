@@ -15,7 +15,7 @@ COPY src/ src/
 RUN dotnet publish src/StorageAlerts.Worker/StorageAlerts.Worker.csproj -c Release -o /app/publish --no-restore
 
 # ---------- 2) Runtime stage: plain .NET runtime (the worker has no web server) ----------
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish ./
 USER $APP_UID
