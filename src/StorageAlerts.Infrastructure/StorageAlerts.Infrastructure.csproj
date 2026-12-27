@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <!-- Micro-ORM: we write the SQL, Dapper maps rows to objects. -->
-    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
     <!-- PasswordHasher<T>: PBKDF2 password hashing from ASP.NET Core Identity (no DB/EF part of Identity is used). -->
     <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <!-- Creates and signs JWT access tokens (JsonWebTokenHandler). -->
