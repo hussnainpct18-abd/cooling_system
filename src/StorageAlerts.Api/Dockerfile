@@ -2,7 +2,7 @@
 #   docker build -f src/StorageAlerts.Api/Dockerfile -t storage-alerts-api .
 
 # ---------- 1) Build stage: full .NET 10 SDK ----------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Copy only the project files first, so "dotnet restore" is cached
