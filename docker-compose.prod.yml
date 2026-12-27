@@ -1,0 +1,69 @@
+# Runs the PUBLISHED images (from the CD workflow) on any machine with Docker.
+#   1) cp .env.prod.example .env   and fill in real values (never commit .env)
+#   2) docker compose -f docker-compose.prod.yml pull
+#   3) docker compose -f docker-compose.prod.yml up -d
+#   4) open http://localhost  (app)   and   http://localhost:8080/swagger (API)
+name: storage-weather-alerts-prod
+
+x-db-connection: &db-connection
+  ConnectionStrings__Default: "Server=db;Port=3306;Database=${MYSQL_DATABASE};User ID=${MYSQL_USER};Password=${MYSQL_PASSWORD};SslMode=None;AllowPublicKeyRetrieval=True;DateTimeKind=Utc;"
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # The API also runs the DbUp migrations on startup, so it must start before the worker.
+  api:
+    image: ghcr.io/hussnainpct18-abd/storage-alerts-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *db-connection
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
+      Seed__DemoPassword: ${SEED_DEMO_PASSWORD:-}
+      Demo__Enabled: ${DEMO_ENABLED:-false}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/hussnainpct18-abd/storage-alerts-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *db-connection
+    depends_on:
+      api:
+        condition: service_started
+
+  # nginx serves the React app and forwards /api and /health to "api:8080".
+  web:
+    image: ghcr.io/hussnainpct18-abd/storage-alerts-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  mysql_data:
