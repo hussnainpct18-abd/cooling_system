@@ -853,6 +853,18 @@ The same flows run automatically in the Playwright smoke tests (`cd frontend && 
 
 ---
 
+![CI](https://github.com/hussnainpct18-abd/cooling_system/actions/workflows/ci.yml/badge.svg)
+
+## CI/CD
+- **CI** (every push and pull request): backend build + tests against a real MySQL,
+  frontend lint + tests + build, and a check that all 3 Docker images build.
+- **CD** (tags like `v1.0.0`): runs CI, publishes `api`, `worker` and `web` images to
+  ghcr.io, and creates a GitHub Release.
+- **Release:** `git tag v1.0.0 && git push origin v1.0.0`
+- **Run the released app:** copy `.env.prod.example` to `.env`, fill it in, then
+  `docker compose -f docker-compose.prod.yml up -d`
+- **Secrets** live only in GitHub Secrets and the local `.env`, never in Git.
+
 ## 18. Team
 
 | Member | Roll No |

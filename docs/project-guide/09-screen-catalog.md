@@ -6,7 +6,7 @@ There are **19 routes**, from `frontend/src/routes.tsx`. Everything except `/log
 
 | Route | Page component | Purpose | Roles (frontend guard) | API calls |
 |---|---|---|---|---|
-| `/login` (L182) | `features/auth/LoginPage.tsx` | Sign in; lists the demo accounts | Public | `POST /api/auth/login` |
+| `/login` (L182) | `features/auth/LoginPage.tsx` | Sign in | Public | `POST /api/auth/login` |
 | `/` (L58) | `features/overview/OverviewPage.tsx` | Globe / 2D map / list of cities, KPI chips, city sheet with forecast | Any | `GET /api/locations`, `GET /api/locations/{id}/weather/latest` ×N, `GET /api/rooms`, `GET /api/alerts/summary`, `GET /api/weather/fetch-runs?pageSize=1`; Admin: `POST /api/weather/fetch-runs` |
 | `/alerts` (L60) | `features/alerts/AlertsPage.tsx` | Filtered alert list + split detail | Any | `GET /api/alerts?…`, `GET /api/alerts/summary`, `GET /api/locations`, `GET /api/rooms?locationId`, `GET /api/alerts/{id}`, POST acknowledge / resolve |
 | `/alerts/:id` (L69) | `features/alerts/AlertDetailPage.tsx` | One alert, full page (deep link / print) | Any; Resolve button for Mgr+Admin (`AlertDetailPanel.tsx:94`) | `GET /api/alerts/{id}`, POST acknowledge / resolve |

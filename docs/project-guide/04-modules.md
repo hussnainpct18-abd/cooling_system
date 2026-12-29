@@ -38,7 +38,7 @@ Every backend endpoint needs a logged-in user, unless it says `[AllowAnonymous]`
 - API: `AuthController.cs`, `Api/Auth/AuthSetup.cs`, `ApiControllerBase.cs` (`CurrentUserId` L21, `CurrentActor` L27).
 - App: `App/Auth/AuthService.cs`, `LoginRequestValidator.cs`, `IAuthAbstractions.cs`, `App/Common/Actor.cs`.
 - Infra: `Infra/Auth/JwtTokenIssuer.cs`, `AspNetPasswordHasher.cs`, `JwtOptions.cs`.
-- FE: `fe/auth/*` (AuthProvider, session, jwt, roles, RequireAuth, RequireRole), `fe/features/auth/LoginPage.tsx`, `loginSchema.ts`, `DemoAccounts.tsx`, `fe/api/queries/auth.ts`.
+- FE: `fe/auth/*` (AuthProvider, session, jwt, roles, RequireAuth, RequireRole), `fe/features/auth/LoginPage.tsx`, `loginSchema.ts`, `fe/api/queries/auth.ts`.
 
 **d) Rules.**
 - One error message for wrong user, wrong password and disabled user (`AuthService.cs:20`, `:47-52`). This stops attackers from finding out which usernames exist.

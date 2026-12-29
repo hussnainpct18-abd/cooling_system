@@ -19,7 +19,7 @@ function renderLogin(login: AuthContextValue['login']) {
     <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={['/login?returnTo=%2Frooms']}>
         <Routes>
-          <Route path="/login" element={<LoginPage showDemoAccounts={false} showBackdrop={false} />} />
+          <Route path="/login" element={<LoginPage showBackdrop={false} />} />
           <Route path="/rooms" element={<p>Rooms page</p>} />
         </Routes>
       </MemoryRouter>
