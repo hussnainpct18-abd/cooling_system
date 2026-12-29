@@ -8,7 +8,6 @@ import { useAuth } from '../../auth/useAuth';
 import { AccentButton } from '../../components/ui/GlassButton';
 import { Field } from '../../components/ui/Field';
 import { GlassPanel } from '../../components/ui/GlassPanel';
-import { DemoAccounts } from './DemoAccounts';
 import { LoginBackdrop } from './LoginBackdrop';
 import { loginSchema, type LoginForm } from './loginSchema';
 
@@ -17,13 +16,7 @@ function safeReturnTo(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
 
-export function LoginPage({
-  showDemoAccounts = import.meta.env.DEV,
-  showBackdrop = true,
-}: {
-  showDemoAccounts?: boolean;
-  showBackdrop?: boolean;
-}) {
+export function LoginPage({ showBackdrop = true }: { showBackdrop?: boolean }) {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -34,7 +27,6 @@ export function LoginPage({
   const {
     register,
     handleSubmit,
-    setValue,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
@@ -137,15 +129,6 @@ export function LoginPage({
               {isSubmitting ? 'Signing in…' : 'Sign in'}
             </AccentButton>
           </form>
-
-          {showDemoAccounts && (
-            <DemoAccounts
-              onPick={(username) => {
-                setValue('username', username);
-                setFocus('password');
-              }}
-            />
-          )}
         </GlassPanel>
       </div>
     </div>

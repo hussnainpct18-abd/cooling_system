@@ -28,7 +28,7 @@
 **Who:** anyone. **Trigger:** submit the form on `/login`.
 
 **Path:**
-1. **UI:** `fe/features/auth/LoginPage.tsx`. The zod `loginSchema` checks that the fields are not empty. `DemoAccounts.tsx` lists the demo users.
+1. **UI:** `fe/features/auth/LoginPage.tsx`. The zod `loginSchema` checks that the fields are not empty.
 2. **Hook:** `useAuth().login` → `AuthProvider.login` (`fe/auth/AuthProvider.tsx:65`) → `login()` (`fe/api/queries/auth.ts:5`).
 3. **HTTP:** `POST /api/auth/login` `{username,password}`, with `auth:false`, so no token is sent.
 4. **Auth:** `[AllowAnonymous]` (`AuthController.cs:35`).

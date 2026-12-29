@@ -104,7 +104,7 @@ frontend/
 │   │   ├── layout/            AppShell, TopBar, Clock, HealthDot, UserMenu, navItems, LazyPage
 │   │   └── ErrorBoundary.tsx  Catches a crash in the whole app or in one page
 │   ├── features/
-│   │   ├── auth/              LoginPage, login schema, globe backdrop, dev-only demo accounts
+│   │   ├── auth/              LoginPage, login schema, globe backdrop
 │   │   ├── overview/          OverviewPage, GlobeView (3D), Map2D (fallback), markers, layers, day strip,
 │   │   │                      KPI chip, fetch-run strip, city sheet + chart, city list, cityData.ts
 │   │   ├── alerts/            AlertsPage, filters, table, polling + merge, detail panel/page,
